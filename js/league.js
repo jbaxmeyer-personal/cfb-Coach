@@ -1,7 +1,7 @@
 // League state: teams, schedule, standings, rankings, playoff, recruiting and the offseason.
-import { TEAMS, POSITIONS, POS_ORDER, ROSTER_MAX, CONFERENCES } from './teams.js?v=1796442709';
-import { rng, makeRoster, autoDepth, repairDepth, units, clamp, gauss, makeName, pick, recruitPot } from './players.js?v=1796442709';
-import { simGame, OFFENSES, DEFENSES, DEFAULT_PLAN } from './sim.js?v=1796442709';
+import { TEAMS, POSITIONS, POS_ORDER, ROSTER_MAX, CONFERENCES } from './teams.js?v=1796442907';
+import { rng, makeRoster, autoDepth, repairDepth, units, clamp, gauss, makeName, pick, recruitPot } from './players.js?v=1796442907';
+import { simGame, OFFENSES, DEFENSES, DEFAULT_PLAN } from './sim.js?v=1796442907';
 
 // Orient regular-season games so every team gets home games equal to half its schedule
 // (6 of 12). Every team plays an even number of games, so an Euler circuit through the
@@ -284,11 +284,8 @@ export class League {
     const n = this.activeBoard().length;
     if (n !== this._activeN) { this._activeN = n; this.boardChanged(); }
   }
-  // Before week 1 is played (and until the user edits points), the budget is spread evenly across the board.
-  // After that, points only move when the user moves them.
-  boardChanged() {
-    if (!this.manualAlloc) this.spreadAlloc();
-  }
+  // Points never move on their own when the board changes; the only automatic split is week 1 (see recruitingWeek).
+  boardChanged() {}
   spreadAlloc() {
     const act = this.activeBoard(), W = this.weeklyPoints();
     if (!act.length) return;
@@ -302,7 +299,6 @@ export class League {
     const c = this.recruits.find(x => x.id === id);
     if (c) {
       c.alloc = 0;
-      if (!this.manualAlloc) this.spreadAlloc();   // after week 1, new adds start at 0 until you assign points
     }
     return true;
   }
@@ -350,8 +346,10 @@ export class League {
   recruitingWeek(r) {
     // Each board recruit gets the points you assigned him (unassigned points are wasted).
     this.migrateAlloc();
+    // Week 1 only: if you haven't assigned any points yourself, they're split evenly across your board.
+    if (this.phase === 'regular' && this.week === 1 && !this.manualAlloc) this.spreadAlloc();
     for (const c of this.activeBoard()) c.userPts += c.alloc || 0;
-    this.manualAlloc = true;   // auto-spread is only for the opening week
+    this.manualAlloc = true;
     // Commitments: as the season goes on, recruits pick a side.
     const spots = this.openSpots(this.user.teamId);
     for (const c of this.recruits) {

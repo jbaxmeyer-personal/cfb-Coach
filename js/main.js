@@ -1,7 +1,7 @@
 // UI for CFB Coach.
-import { TEAMS, CONFERENCES, POS_ORDER, POSITIONS } from './teams.js?v=1796442709';
-import { League, OFFENSES, DEFENSES, DEFAULT_PLAN, REG_WEEKS, BOARD_MAX, statLine } from './league.js?v=1796442709';
-import { units, starters, grade, gradeCls, starterCount } from './players.js?v=1796442709';
+import { TEAMS, CONFERENCES, POS_ORDER, POSITIONS } from './teams.js?v=1796442907';
+import { League, OFFENSES, DEFENSES, DEFAULT_PLAN, REG_WEEKS, BOARD_MAX, statLine } from './league.js?v=1796442907';
+import { units, starters, grade, gradeCls, starterCount } from './players.js?v=1796442907';
 
 const $ = (s) => document.querySelector(s);
 const view = $('#view');
@@ -179,7 +179,7 @@ function recruit() {
   for (const c of commits) leaving[c.pos] = (leaving[c.pos] || 0) - 1;
   const needs = POS_ORDER.map(p => `<span class="${(leaving[p] || 0) >= 2 ? 'hi' : ''}">${p} ${Math.max(0, leaving[p] || 0)}</span>`).join('');
   const head = `<div class="card"><h3>Class of ${L.year + 1} <span class="r">${commits.length}/${spots} commits</span></h3>
-    <p class="muted" style="margin-top:0">You get <b>${L.weeklyPoints()} points every week</b>. Before week 1 they're split evenly across your board (until you change one). After that, nothing moves on its own: each recruit gets exactly what you set with − / + (hold to move faster), and points freed when someone commits go to "left". Points you don't assign are wasted. Points build up week over week and raise your chance. Elite recruits need more points to move. If your chance is above 55% when he decides, he commits to you. Commitments happen during the season; everyone left signs after the title game.</p>
+    <p class="muted" style="margin-top:0">You get <b>${L.weeklyPoints()} points every week</b>. New board recruits start at 0: set each one's points with − / + (hold to move faster) or tap "Split points evenly". The only automatic split is week 1, and only if you haven't set any points yourself. Points freed when someone commits go back to "left"; unassigned points are wasted. Points build up week over week and raise your chance. Elite recruits need more points to move. If your chance is above 55% when he decides, he commits to you. Commitments happen during the season; everyone left signs after the title game.</p>
     <div class="needs">${needs}</div><p class="muted" style="margin-bottom:0">Players leaving per position, incl. likely draft entrants, minus your commits (red = big need).</p></div>`;
   const seg = `<div class="seg">${[['board', `Board (${L.activeBoard().length}/${BOARD_MAX})`], ['find', 'Find recruits'], ['class', 'My class']].map(([k, v]) => `<button data-sub="${k}" class="${sub.recruit === k ? 'on' : ''}">${v}</button>`).join('')}</div>`;
   let body = '';
@@ -187,7 +187,8 @@ function recruit() {
   else if (L.phase !== 'regular') body = `<p class="muted">Recruiting continues through the postseason. Everyone left signs after the National Championship.</p>`;
   if (sub.recruit === 'board') {
     const left = L.pointsLeft();
-    body += `<div class="card ptsbar"><div><b>${L.weeklyPoints()}</b><small>per week</small></div><div><b>${L.allocated()}</b><small>assigned</small></div><div><b class="${left > 0 ? 'int-med' : 'int-hi'}">${left}</b><small>left</small></div></div>`;
+    body += `<div class="card ptsbar"><div><b>${L.weeklyPoints()}</b><small>per week</small></div><div><b>${L.allocated()}</b><small>assigned</small></div><div><b class="${left > 0 ? 'int-med' : 'int-hi'}">${left}</b><small>left</small></div></div>`
+      + (L.activeBoard().length ? `<button class="btn small" data-act="spread" style="margin:-4px 0 8px">Split points evenly</button>` : '');
     const list = L.board.map(id => L.recruits.find(c => c.id === id)).filter(Boolean);
     body += list.length ? list.map(c => rcard(c, true)).join('') : '<p class="muted">Your board is empty. Add prospects from "Find recruits".</p>';
   } else if (sub.recruit === 'find') {
@@ -401,6 +402,7 @@ document.addEventListener('click', (e) => {
     const a = x.dataset.act;
     if (a === 'close') closeModal();
     else if (a === 'sim') { simOnce(); }
+    else if (a === 'spread') { L.spreadAlloc(); L.manualAlloc = true; save(); render(); toast('Points split evenly'); }
     else if (a === 'simreg') { while (L.phase === 'regular') L.simWeek(); save(); render(); toast('Regular season complete'); }
     else if (a === 'simall') { let g = 0; while (L.phase !== 'done' && g++ < 10) L.simWeek(); save(); render(); }
     else if (a === 'offseason') offseason();
