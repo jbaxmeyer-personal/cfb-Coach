@@ -1,7 +1,7 @@
 // League state: teams, schedule, standings, rankings, playoff, recruiting and the offseason.
-import { TEAMS, POSITIONS, POS_ORDER, ROSTER_MAX, CONFERENCES } from './teams.js?v=1796440013';
-import { rng, makeRoster, autoDepth, repairDepth, units, clamp, gauss, makeName, pick, recruitPot } from './players.js?v=1796440013';
-import { simGame, OFFENSES, DEFENSES, DEFAULT_PLAN } from './sim.js?v=1796440013';
+import { TEAMS, POSITIONS, POS_ORDER, ROSTER_MAX, CONFERENCES } from './teams.js?v=1796440549';
+import { rng, makeRoster, autoDepth, repairDepth, units, clamp, gauss, makeName, pick, recruitPot } from './players.js?v=1796440549';
+import { simGame, OFFENSES, DEFENSES, DEFAULT_PLAN } from './sim.js?v=1796440549';
 
 // Orient regular-season games so every team gets home games equal to half its schedule
 // (6 of 12). Every team plays an even number of games, so an Euler circuit through the
@@ -72,6 +72,7 @@ export class League {
     for (const t of this.teams) { t.w = 0; t.l = 0; t.rw = 0; t.rl = 0; t.cw = 0; t.cl = 0; t.pf = 0; t.pa = 0; t.depth = repairDepth(t.depth, t.roster); t._byId = null; }
     this.makeSchedule(r);
     this.potV2 = true;
+    this.schemeV2 = true;
     this.recruits = makeRecruitClass(this, r);
     this.board = [];                  // user's recruit ids
     this.rankings = this.computeRankings(true);
@@ -118,6 +119,8 @@ export class League {
     balanceHomeAway(this.games, r);
   }
 
+  // Offensive/defensive playbooks are set before the season and locked once your first game is played.
+  playbookLocked() { return this.games.some(g => g.box && (g.h === this.user.teamId || g.a === this.user.teamId)); }
   weekGames(week = this.week) { return this.games.filter(g => g.week === week); }
   userGames() { return this.games.filter(g => g.h === this.user.teamId || g.a === this.user.teamId); }
   nextUserGame() { return this.userGames().find(g => !g.box); }
@@ -487,6 +490,8 @@ export class League {
       L.pruneBoard();
       L.migrateAlloc();
       // v2 potentials: older saves handed out A+ ceilings far too freely.
+      // v2 schemes: AI coaches re-pick playbooks under the personnel model.
+      if (!L.schemeV2) { const r = Math.random; for (const t of L.teams) if (t.id !== L.user.teamId) t.plan = aiPlan(t, r); L.schemeV2 = true; }
       if (!L.potV2) {
         const r = Math.random;
         for (const c of L.recruits) c.pot = recruitPot(r, c.stars, c.ovr);
@@ -503,12 +508,22 @@ export class League {
 function shuffle(r, a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 
 // AI picks schemes that fit its roster.
+// AI coaches pick the playbook that best fits their roster (with a little personality).
 export function aiPlan(team, r) {
-  const u = units(team);
-  const lean = u.pass - u.rush + gauss(r) * 2;
-  const off = lean > 3 ? (r() < 0.5 ? 'airraid' : 'spread') : lean < -3 ? (r() < 0.7 ? 'power' : 'option') : (r() < 0.5 ? 'pro' : 'spread');
-  const dlean = u.rushD - u.passD + gauss(r) * 2;
-  const def = dlean > 2 ? 'd43' : dlean < -2 ? 'nickel' : (r() < 0.6 ? 'd34' : 'd335');
+  const saved = team.plan;
+  const tryPlan = (plan) => { team.plan = plan; const u = units(team); team.plan = saved; return u; };
+  let off = 'pro', bo = -1e9;
+  for (const [k, o] of Object.entries(OFFENSES)) {
+    const u = tryPlan({ ...DEFAULT_PLAN, off: k });
+    const sc = (u.pass - 80.5) * o.passRate + (u.rush - 80.8) * (1 - o.passRate) + gauss(r) * 0.8;
+    if (sc > bo) { bo = sc; off = k; }
+  }
+  let def = 'd43', bd = -1e9;
+  for (const k of Object.keys(DEFENSES)) {
+    const u = tryPlan({ ...DEFAULT_PLAN, def: k });
+    const sc = u.passD * 0.5 + u.rushD * 0.5 + gauss(r) * 0.8 - (k === 'd335' ? 0.3 : 0);
+    if (sc > bd) { bd = sc; def = k; }
+  }
   return { off, def, tempo: Math.floor(r() * 3), fourth: Math.floor(r() * 3), blitz: def === 'd335' ? 2 : Math.floor(r() * 3) };
 }
 

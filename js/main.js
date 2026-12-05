@@ -1,7 +1,7 @@
 // UI for CFB Coach.
-import { TEAMS, CONFERENCES, POS_ORDER, POSITIONS } from './teams.js?v=1796440013';
-import { League, OFFENSES, DEFENSES, DEFAULT_PLAN, REG_WEEKS, BOARD_MAX, statLine } from './league.js?v=1796440013';
-import { units, starters, grade, gradeCls } from './players.js?v=1796440013';
+import { TEAMS, CONFERENCES, POS_ORDER, POSITIONS } from './teams.js?v=1796440549';
+import { League, OFFENSES, DEFENSES, DEFAULT_PLAN, REG_WEEKS, BOARD_MAX, statLine } from './league.js?v=1796440549';
+import { units, starters, grade, gradeCls, starterCount } from './players.js?v=1796440549';
 
 const $ = (s) => document.querySelector(s);
 const view = $('#view');
@@ -136,7 +136,7 @@ function team() {
   if (sub.team === 'depth') {
     const byId = new Map(u.roster.map(p => [p.id, p]));
     const html = POS_ORDER.map(pos => {
-      const n = POSITIONS[pos][1];
+      const n = starterCount(u, pos);
       return `<div class="pos"><h4>${pos} · ${n} starter${n > 1 ? 's' : ''}</h4>${u.depth[pos].map((id, i) => {
         const p = byId.get(id);
         return `<div class="pl ${i < n ? 'starter' : ''}"><span class="ovr">${G(p.ovr)}</span><span class="nm">${p.n}${p.portal ? ' <span class="tag">portal</span>' : ''}</span><span class="yr">${YR[p.yr]}</span>
@@ -148,15 +148,17 @@ function team() {
   }
   if (sub.team === 'plan') {
     const p = u.plan;
-    const card = (set, k, d, on) => `<button class="${on ? 'on' : ''}" data-${set}="${k}"><b>${d.name}</b>${d.desc}</button>`;
+    const locked = L.playbookLocked();
+    const card = (set, k, d, on) => `<button class="${on ? 'on' : ''} ${locked && !on ? 'locked' : ''}" data-${set}="${k}" ${locked ? 'disabled' : ''}><b>${d.name}</b>${d.desc}</button>`;
+    const lockNote = locked ? `<p class="muted" style="margin:6px 0 0">🔒 Playbook locked for the season. You can change it in the offseason.</p>` : `<p class="muted" style="margin:6px 0 0">Pick before your first game; the playbook locks once the season starts.</p>`;
     const slider = (key, label, opts) => `<div class="slider"><label><span>${label}</span><span>${opts[p[key]]}</span></label>
       <div class="seg">${opts.map((o, i) => `<button data-slider="${key}:${i}" class="${p[key] === i ? 'on' : ''}">${o}</button>`).join('')}</div></div>`;
     const U = units(u);
-    view.innerHTML = seg + `<div class="card"><h3>Offense <span class="r muted">Pass ${U.pass.toFixed(0)} · Run ${U.rush.toFixed(0)}</span></h3><div class="plan">${Object.entries(OFFENSES).map(([k, d]) => card('off', k, d, p.off === k)).join('')}</div>
+    view.innerHTML = seg + `<div class="card"><h3>Offense <span class="r muted">Pass ${U.pass.toFixed(0)} · Run ${U.rush.toFixed(0)}</span></h3><div class="plan">${Object.entries(OFFENSES).map(([k, d]) => card('off', k, d, p.off === k)).join('')}</div>${lockNote}
       ${slider('tempo', 'Tempo', ['Slow', 'Normal', 'Hurry-up'])}${slider('fourth', '4th-down aggression', ['Conservative', 'Normal', 'Go for it'])}</div>
-      <div class="card"><h3>Defense <span class="r muted">Pass D ${U.passD.toFixed(0)} · Run D ${U.rushD.toFixed(0)}</span></h3><div class="plan">${Object.entries(DEFENSES).map(([k, d]) => card('def', k, d, p.def === k)).join('')}</div>
+      <div class="card"><h3>Defense <span class="r muted">Pass D ${U.passD.toFixed(0)} · Run D ${U.rushD.toFixed(0)}</span></h3><div class="plan">${Object.entries(DEFENSES).map(([k, d]) => card('def', k, d, p.def === k)).join('')}</div>${lockNote}
       ${slider('blitz', 'Blitz rate', ['Low', 'Normal', 'High'])}</div>
-      <p class="muted">Match your scheme to your roster: a pass-heavy offense needs a QB and receivers; a 3-3-5 blitz forces turnovers but gives up big plays.</p>`;
+      <p class="muted">Your playbook decides who's on the field: Air Raid starts 4 WR and no TE, Nickel swaps a LB for a 3rd CB, and so on (the depth chart shows starters for your playbook). Pick the one that gets your best 11 on the field. Tempo, 4th-down and blitz settings can change every week.</p>`;
     return;
   }
   // roster
@@ -380,6 +382,8 @@ document.addEventListener('click', (e) => {
     const [pos, i] = (x.dataset.up || x.dataset.down).split(':'); const j = +i + (x.dataset.up ? -1 : 1);
     const d = L.userTeam.depth[pos]; [d[+i], d[j]] = [d[j], d[+i]]; L.userTeam._byId = null; save(); render(); return;
   }
+  if ((x = el('[data-off]')) && L.playbookLocked()) { toast('Playbook locked until the offseason'); return; }
+  if ((x = el('[data-def]')) && L.playbookLocked()) { toast('Playbook locked until the offseason'); return; }
   if ((x = el('[data-off]'))) { L.userTeam.plan.off = x.dataset.off; save(); render(); return; }
   if ((x = el('[data-def]'))) { L.userTeam.plan.def = x.dataset.def; save(); render(); return; }
   if ((x = el('[data-slider]'))) { const [k, v] = x.dataset.slider.split(':'); L.userTeam.plan[k] = +v; save(); render(); return; }

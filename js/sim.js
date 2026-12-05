@@ -1,19 +1,20 @@
 // Drive-by-drive game simulation. Produces a box score; no play-by-play is shown.
-import { units, starters, clamp, gauss } from './players.js?v=1796440013';
+import { units, starters, clamp, gauss } from './players.js?v=1796440549';
 
 export const OFFENSES = {
-  airraid: { name: 'Air Raid', passRate: 0.64, pass: 4, rush: -4, desc: 'Throw it all over the field. Needs a QB and receivers.' },
-  spread:  { name: 'Spread', passRate: 0.56, pass: 2, rush: 1, desc: 'Space and tempo, balanced lean to the pass.' },
-  pro:     { name: 'Pro Style', passRate: 0.5, pass: 1, rush: 1, desc: 'Balanced and physical. Works with any roster.' },
-  power:   { name: 'Power Run', passRate: 0.4, pass: -2, rush: 4, desc: 'Line up and run it. Needs a big O-line and RB.' },
-  option:  { name: 'Option', passRate: 0.3, pass: -5, rush: 6, desc: 'Ground and pound with reads. Rarely throws.' },
+  airraid: { name: 'Air Raid', passRate: 0.64, desc: '4 WR, no TE. Lives on your QB and receiver depth.' },
+  spread:  { name: 'Spread', passRate: 0.56, desc: '3 WR, 1 TE. Balanced, leans to the pass.' },
+  pro:     { name: 'Pro Style', passRate: 0.5, desc: '2 WR, 2 TE. Balanced and physical.' },
+  power:   { name: 'Power Run', passRate: 0.4, desc: '1 WR, 2 TE, 2 RB. Needs a strong O-line and backs.' },
+  option:  { name: 'Option', passRate: 0.3, desc: '2 WR, 1 TE, 2 RB. QB runs a lot; rarely throws.' },
 };
 export const DEFENSES = {
-  d43:   { name: '4-3', passD: -1, rushD: 3, pressure: 0, desc: 'Stout against the run.' },
-  d34:   { name: '3-4', passD: 1, rushD: 1, pressure: 0.01, desc: 'Balanced and flexible.' },
-  nickel:{ name: 'Nickel', passD: 3, rushD: -2, pressure: 0, desc: 'Extra DB to stop the pass.' },
-  d335:  { name: '3-3-5 Blitz', passD: 1, rushD: -1, pressure: 0.04, desc: 'Chaos: sacks and turnovers, but big plays allowed.' },
+  d43:   { name: '4-3', pressure: 0, desc: '4 DL, 3 LB, 2 CB. Big front, stout vs the run.' },
+  d34:   { name: '3-4', pressure: 0.01, desc: '3 DL, 4 LB, 2 CB. Leans on your linebackers.' },
+  nickel:{ name: 'Nickel', pressure: 0, desc: '4 DL, 2 LB, 3 CB. Extra DB vs the pass, lighter box.' },
+  d335:  { name: '3-3-5 Blitz', pressure: 0.03, desc: '3 DL, 3 LB, 3 CB + blitzes. Sacks and turnovers, but big plays allowed.' },
 };
+export const NOISE = 6;
 export const DEFAULT_PLAN = { off: 'pro', def: 'd43', tempo: 1, fourth: 1, blitz: 1 };
 
 // Teams: { roster, depth, plan }. Returns a full box score object.
@@ -57,9 +58,10 @@ export function simGame(home, away, r, opts = {}) {
     const off = OFFENSES[po.off], def = DEFENSES[pd.def];
     const hfa = !neutral ? (side === 'h' ? 1.5 : -1.5) : 0;
     const passRate = clamp(off.passRate + gauss(r) * 0.06, 0.15, 0.85);
-    const passEdge = O.pass + off.pass - (D.passD + def.passD);
-    const rushEdge = O.rush + off.rush - (D.rushD + def.rushD);
-    const edge = passEdge * passRate + rushEdge * (1 - passRate) + hfa + gauss(r) * 7;
+    // Scheme effects come from personnel (who's on the field), baked into the unit ratings.
+    const passEdge = O.pass - D.passD;
+    const rushEdge = O.rush - D.rushD;
+    const edge = passEdge * passRate + rushEdge * (1 - passRate) + hfa + gauss(r) * NOISE;
     const blitz = (pd.blitz - 1) * 0.025 + def.pressure;            // defensive aggression
     const agg = (po.fourth - 1);                                    // 4th-down aggression (-1..1)
 
