@@ -1,7 +1,7 @@
 // League state: teams, schedule, standings, rankings, playoff, recruiting and the offseason.
-import { TEAMS, POSITIONS, POS_ORDER, ROSTER_MAX, CONFERENCES } from './teams.js?v=1796440549';
-import { rng, makeRoster, autoDepth, repairDepth, units, clamp, gauss, makeName, pick, recruitPot } from './players.js?v=1796440549';
-import { simGame, OFFENSES, DEFENSES, DEFAULT_PLAN } from './sim.js?v=1796440549';
+import { TEAMS, POSITIONS, POS_ORDER, ROSTER_MAX, CONFERENCES } from './teams.js?v=1796441823';
+import { rng, makeRoster, autoDepth, repairDepth, units, clamp, gauss, makeName, pick, recruitPot } from './players.js?v=1796441823';
+import { simGame, OFFENSES, DEFENSES, DEFAULT_PLAN } from './sim.js?v=1796441823';
 
 // Orient regular-season games so every team gets home games equal to half its schedule
 // (6 of 12). Every team plays an even number of games, so an Euler circuit through the
@@ -69,6 +69,7 @@ export class League {
     this.games = [];                  // {id, week, h, a, neutral, kind, box, score}
     this.stats = {};                  // pid -> season stat totals
     this.news = [];
+    this.newsLabel = null;
     for (const t of this.teams) { t.w = 0; t.l = 0; t.rw = 0; t.rl = 0; t.cw = 0; t.cl = 0; t.pf = 0; t.pa = 0; t.depth = repairDepth(t.depth, t.roster); t._byId = null; }
     this.makeSchedule(r);
     this.potV2 = true;
@@ -129,6 +130,9 @@ export class League {
   simWeek() {
     if (this.phase === 'done' || this.phase === 'offseason') return null;
     const r = this.r();
+    // News covers only the week being simmed: clear last week's.
+    this.news = [];
+    this.newsLabel = this.phase === 'regular' ? `Week ${this.week}` : this.phase === 'ccg' ? 'Championship week' : (['', 'Playoff first round', 'Quarterfinals', 'Semifinals', 'National Championship'][this.round] || 'Playoffs');
     const games = this.weekGames().filter(g => !g.box);
     for (const g of games) this.playGame(g, r);
     if (this.phase === 'regular') this.recruitingWeek(r);

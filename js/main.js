@@ -1,7 +1,7 @@
 // UI for CFB Coach.
-import { TEAMS, CONFERENCES, POS_ORDER, POSITIONS } from './teams.js?v=1796440549';
-import { League, OFFENSES, DEFENSES, DEFAULT_PLAN, REG_WEEKS, BOARD_MAX, statLine } from './league.js?v=1796440549';
-import { units, starters, grade, gradeCls, starterCount } from './players.js?v=1796440549';
+import { TEAMS, CONFERENCES, POS_ORDER, POSITIONS } from './teams.js?v=1796441823';
+import { League, OFFENSES, DEFENSES, DEFAULT_PLAN, REG_WEEKS, BOARD_MAX, statLine } from './league.js?v=1796441823';
+import { units, starters, grade, gradeCls, starterCount } from './players.js?v=1796441823';
 
 const $ = (s) => document.querySelector(s);
 const view = $('#view');
@@ -100,7 +100,7 @@ function home() {
     <tr><td>Expectation</td><td class="num">${u.expect} wins</td></tr>
     <tr><td>Coach reputation</td><td class="num">${L.user.rep}</td></tr>
     <tr><td>Job security</td><td class="num">${L.user.hotSeat >= 1 ? '<span class="tag hot">HOT SEAT</span>' : '<span class="tag good">Safe</span>'}</td></tr></table></div>`;
-  if (L.news.length) html += `<div class="card news"><h3>News</h3>${L.news.slice(-8).reverse().map(n => `<div>${n}</div>`).join('')}</div>`;
+  if (L.newsLabel || L.news.length) html += `<div class="card news"><h3>News${L.newsLabel ? ` · ${L.newsLabel}` : ''}</h3>${L.news.length ? L.news.slice().reverse().map(n => `<div>${n}</div>`).join('') : '<p class="muted" style="margin:0">Quiet week.</p>'}</div>`;
   view.innerHTML = html;
 }
 
