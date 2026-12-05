@@ -97,7 +97,9 @@ tr.me td { background: color-mix(in srgb, var(--team) 18%, transparent); }
 .rc .bar { height: 6px; background: #0b0f19; border-radius: 3px; overflow: hidden; margin-top: 5px; }
 .rc .bar i { display: block; height: 100%; background: linear-gradient(90deg, var(--loss), var(--gold), var(--win)); }
 .rc .eff { display: flex; gap: 3px; }
-.rc .eff button { width: 26px; height: 26px; border-radius: 7px; background: #0b0f19; color: var(--dim); font-size: 11px; font-weight: 800; }
+.rc .effwrap { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; flex: none; }
+.rc .effwrap small { font-size: 10px; }
+.rc .eff button { min-width: 26px; padding: 0 6px; height: 26px; border-radius: 7px; background: #0b0f19; color: var(--dim); font-size: 11px; font-weight: 800; }
 .rc .eff button.on { background: var(--team); color: #fff; }
 .rc.committed { border: 1px solid var(--win); }
 .rc.lost { opacity: .5; }

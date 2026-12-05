@@ -34,7 +34,7 @@ function balanceHomeAway(games, r) {
 const SAVE_KEY = 'cfb-coach-save-v1';
 export const REG_WEEKS = 12;
 export const RECRUIT_POINTS = 100;   // weekly base, scaled by prestige
-export const BOARD_MAX = 20;
+export const BOARD_MAX = 30;   // uncommitted prospects you can chase at once
 
 export class League {
   static create(userTeamId, coachName) {
@@ -246,16 +246,26 @@ export class League {
   weeklyPoints() { return Math.round(RECRUIT_POINTS * (0.8 + this.userTeam.prestige / 250)); }
   openSpots(teamId) {
     const t = this.teams[teamId];
-    const leaving = t.roster.filter(p => p.yr >= 4).length;
+    // Seniors plus juniors good enough that they'll likely declare for the draft.
+    const leaving = t.roster.filter(p => p.yr >= 4 || (p.yr === 3 && p.ovr >= 88)).length;
     return Math.max(0, Math.min(25, ROSTER_MAX - t.roster.length + leaving - (ROSTER_MAX - 68)));
   }
   userCommits() { return this.recruits.filter(c => c.commit === this.user.teamId); }
 
+  // Committed prospects (to you or anyone else) drop off the board so the slot frees up.
+  pruneBoard() { this.board = this.board.filter(id => { const c = this.recruits.find(x => x.id === id); return c && c.commit == null; }); }
   addToBoard(id) {
+    this.pruneBoard();
     if (this.board.includes(id) || this.board.length >= BOARD_MAX) return false;
     this.board.push(id); return true;
   }
   removeFromBoard(id) { this.board = this.board.filter(x => x !== id); }
+  // Points a board recruit gets each week at his current effort level (Low/Med/High = 1x/2x/3x weight).
+  weeklyPtsFor(c) {
+    const active = this.board.map(id => this.recruits.find(x => x.id === id)).filter(x => x && x.commit == null);
+    const total = active.reduce((s, x) => s + (x.effort || 1), 0) || 1;
+    return Math.round(this.weeklyPoints() * (c.effort || 1) / total);
+  }
   // Spend points on a board recruit (1-3 = light/medium/heavy).
   setEffort(id, level) { const c = this.recruits.find(x => x.id === id); if (c && c.commit == null) c.effort = level; }
 
@@ -302,6 +312,7 @@ export class League {
         if (this.board.includes(c.id)) this.news.push(`${c.n} (${c.pos}, ${'★'.repeat(c.stars)}) committed to ${this.commitName(c)}.`);
       }
     }
+    this.pruneBoard();
   }
 
   // National signing day: everyone remaining signs. Then classes are added to rosters in the offseason.
@@ -438,6 +449,7 @@ export class League {
       const L = Object.assign(new League(), JSON.parse(raw));
       // Older saves had lopsided home/away splits: re-balance if the season hasn't started.
       if (L.phase === 'regular' && L.games.every(g => !g.box)) balanceHomeAway(L.games, Math.random);
+      L.pruneBoard();
       return L;
     } catch (e) { return null; }
   }
