@@ -1,7 +1,7 @@
 // UI for CFB Coach.
-import { TEAMS, CONFERENCES, POS_ORDER, POSITIONS } from './teams.js?v=1796438156';
-import { League, OFFENSES, DEFENSES, DEFAULT_PLAN, REG_WEEKS, BOARD_MAX, statLine } from './league.js?v=1796438156';
-import { units, starters, grade, gradeCls } from './players.js?v=1796438156';
+import { TEAMS, CONFERENCES, POS_ORDER, POSITIONS } from './teams.js?v=1796440013';
+import { League, OFFENSES, DEFENSES, DEFAULT_PLAN, REG_WEEKS, BOARD_MAX, statLine } from './league.js?v=1796440013';
+import { units, starters, grade, gradeCls } from './players.js?v=1796440013';
 
 const $ = (s) => document.querySelector(s);
 const view = $('#view');
@@ -179,7 +179,7 @@ function recruit() {
   const head = `<div class="card"><h3>Class of ${L.year + 1} <span class="r">${commits.length}/${spots} commits</span></h3>
     <p class="muted" style="margin-top:0">You get <b>${L.weeklyPoints()} points every week</b>. They're split evenly across your board until you change one; after that, each recruit gets exactly what you set with − / + (hold to move faster). Points you don't assign are wasted. Points build up week over week and raise your chance. Elite recruits need more points to move. If your chance is above 55% when he decides, he commits to you. Commitments happen during the season; everyone left signs after the title game.</p>
     <div class="needs">${needs}</div><p class="muted" style="margin-bottom:0">Players leaving per position, incl. likely draft entrants, minus your commits (red = big need).</p></div>`;
-  const seg = `<div class="seg">${[['board', `Board (${L.board.length}/${BOARD_MAX})`], ['find', 'Find recruits'], ['class', 'My class']].map(([k, v]) => `<button data-sub="${k}" class="${sub.recruit === k ? 'on' : ''}">${v}</button>`).join('')}</div>`;
+  const seg = `<div class="seg">${[['board', `Board (${L.activeBoard().length}/${BOARD_MAX})`], ['find', 'Find recruits'], ['class', 'My class']].map(([k, v]) => `<button data-sub="${k}" class="${sub.recruit === k ? 'on' : ''}">${v}</button>`).join('')}</div>`;
   let body = '';
   if (L.phase !== 'regular') body = `<p class="muted">Recruiting is closed until the regular season. Signed players join your roster in the offseason.</p>`;
   if (sub.recruit === 'board') {
@@ -211,11 +211,13 @@ function rcard(c, onBoard) {
   const leader = c.commit != null ? `Committed: ${c.commit === -1 ? 'non-P4' : T(c.commit).short}` : `Leader: ${share >= 0.5 && L.board.includes(c.id) ? T(L.user.teamId).short : (c.aiTeam >= 0 ? T(c.aiTeam).short : '—')}`;
   const right = onBoard && c.commit == null
     ? `<div class="effwrap"><div class="eff"><button data-alloc="${c.id}:-1">−</button><span class="pts">${c.alloc || 0}</span><button data-alloc="${c.id}:1">+</button><button data-rm="${c.id}" title="Remove from board">✕</button></div><small class="muted">pts/wk · +${Math.max(0, Math.round((L.interest(c, c.alloc || 0) - share) * 100))}% next wk</small></div>`
+    : onBoard && lost ? `<button class="btn small" data-rm="${c.id}">Remove</button>`
     : !onBoard && c.commit == null && !L.board.includes(c.id) && L.phase === 'regular' ? `<button class="btn small" data-add="${c.id}">+ Board</button>` : '';
   const pct = Math.round(share * 100);
   const intCls = share >= 0.45 ? 'int-hi' : share >= 0.3 ? 'int-med' : 'int-lo';
   const tracking = L.board.includes(c.id) && c.commit == null;
-  const second = c.commit != null ? leader
+  const second = lost && onBoard ? `<b class="int-lo">Committed elsewhere: ${c.commit === -1 ? 'non-P4' : T(c.commit).short}</b>`
+    : c.commit != null ? leader
     : `${leader} · ${tracking ? 'Your chance' : 'Interest'}: <b class="${intCls}">${pct}%</b>`;
   return `<div class="rc ${committed ? 'committed' : lost ? 'lost' : ''}"><div class="info"><b>#${c.rank} ${c.n}</b>
     <span class="line muted">${c.pos} · ${c.state} · ${starsTxt(c.stars)} · Now ${G(c.ovr)} · Pot ${G(c.pot)}</span>

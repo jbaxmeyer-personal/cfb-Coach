@@ -104,7 +104,7 @@ tr.me td { background: color-mix(in srgb, var(--team) 18%, transparent); }
 .rc .eff button { min-width: 26px; padding: 0 6px; height: 26px; border-radius: 7px; background: #0b0f19; color: var(--dim); font-size: 11px; font-weight: 800; }
 .rc .eff button.on { background: var(--team); color: #fff; }
 .rc.committed { border: 1px solid var(--win); }
-.rc.lost { opacity: .5; }
+.rc.lost { opacity: .6; border: 1px solid var(--loss); }
 .needs { display: flex; flex-wrap: wrap; gap: 4px; }
 .needs span { font-size: 11px; padding: 3px 7px; border-radius: 7px; background: var(--panel2); }
 .needs span.hi { background: #5a1420; color: #ffb3bd; }

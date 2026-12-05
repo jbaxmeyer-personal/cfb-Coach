@@ -1,7 +1,7 @@
 // League state: teams, schedule, standings, rankings, playoff, recruiting and the offseason.
-import { TEAMS, POSITIONS, POS_ORDER, ROSTER_MAX, CONFERENCES } from './teams.js?v=1796438156';
-import { rng, makeRoster, autoDepth, repairDepth, units, clamp, gauss, makeName, pick, recruitPot } from './players.js?v=1796438156';
-import { simGame, OFFENSES, DEFENSES, DEFAULT_PLAN } from './sim.js?v=1796438156';
+import { TEAMS, POSITIONS, POS_ORDER, ROSTER_MAX, CONFERENCES } from './teams.js?v=1796440013';
+import { rng, makeRoster, autoDepth, repairDepth, units, clamp, gauss, makeName, pick, recruitPot } from './players.js?v=1796440013';
+import { simGame, OFFENSES, DEFENSES, DEFAULT_PLAN } from './sim.js?v=1796440013';
 
 // Orient regular-season games so every team gets home games equal to half its schedule
 // (6 of 12). Every team plays an even number of games, so an Euler circuit through the
@@ -254,14 +254,16 @@ export class League {
   userCommits() { return this.recruits.filter(c => c.commit === this.user.teamId); }
 
   // Committed prospects (to you or anyone else) drop off the board so the slot frees up.
+  // Your own commits move to "My class". Prospects who commit elsewhere stay on the board
+  // (marked) until you remove them; they don't count toward the board limit or get points.
   pruneBoard() {
-    const before = this.board.length;
-    this.board = this.board.filter(id => { const c = this.recruits.find(x => x.id === id); return c && c.commit == null; });
-    if (this.board.length !== before) this.boardChanged();
+    this.board = this.board.filter(id => { const c = this.recruits.find(x => x.id === id); return c && c.commit !== this.user.teamId; });
+    const n = this.activeBoard().length;
+    if (n !== this._activeN) { this._activeN = n; this.boardChanged(); }
   }
   // Until the user edits points by hand, the weekly budget is spread evenly across the board.
   boardChanged() {
-    if (!this.board.length) this.manualAlloc = false;
+    if (!this.activeBoard().length) this.manualAlloc = false;
     if (!this.manualAlloc) this.spreadAlloc();
   }
   spreadAlloc() {
@@ -272,7 +274,7 @@ export class League {
   }
   addToBoard(id) {
     this.pruneBoard();
-    if (this.board.includes(id) || this.board.length >= BOARD_MAX) return false;
+    if (this.board.includes(id) || this.activeBoard().length >= BOARD_MAX) return false;
     this.board.push(id);
     const c = this.recruits.find(x => x.id === id);
     if (c) {
