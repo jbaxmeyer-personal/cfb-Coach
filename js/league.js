@@ -1,7 +1,8 @@
 // League state: teams, schedule, standings, rankings, playoff, recruiting and the offseason.
-import { TEAMS, POSITIONS, POS_ORDER, ROSTER_MAX, ROSTER_TARGET, CONFERENCES } from './teams.js?v=1796444790';
-import { rng, makeRoster, autoDepth, repairDepth, units, clamp, gauss, makeName, pick, recruitPot } from './players.js?v=1796444790';
-import { simGame, OFFENSES, DEFENSES, DEFAULT_PLAN } from './sim.js?v=1796444790';
+import { TEAMS, POSITIONS, POS_ORDER, ROSTER_MAX, ROSTER_TARGET, CONFERENCES } from './teams.js?v=1796444901';
+import { rng, makeRoster, autoDepth, repairDepth, units, clamp, gauss, makeName, pick, recruitPot } from './players.js?v=1796444901';
+import { CAMPUS, STATE_LOC, miles, pickState, pairNoise } from './geo.js?v=1796444901';
+import { simGame, OFFENSES, DEFENSES, DEFAULT_PLAN } from './sim.js?v=1796444901';
 
 // Orient regular-season games so every team gets home games equal to half its schedule
 // (6 of 12). Every team plays an even number of games, so an Euler circuit through the
@@ -75,6 +76,7 @@ export class League {
     this.potV2 = true;
     this.schemeV2 = true;
     this.kpV2 = true;
+    this._ret = null;
     this.recruits = makeRecruitClass(this, r);
     this.board = [];                  // user's recruit ids
     this.manualAlloc = false;
@@ -323,12 +325,37 @@ export class League {
     for (const c of act) c.alloc = Math.floor(this.weeklyPoints() * (c.effort || 1) / tot);
   }
 
+  // How much a recruit likes a school beyond prestige: closeness to home, a path to playing time,
+  // and his own taste (random per recruit and school). Roughly 0.55 (far, buried, cold) to 2.1 (home, open, keen).
+  fitInfo(teamId, c) {
+    const camp = CAMPUS[TEAMS[teamId].short], home = STATE_LOC[c.state] || STATE_LOC.TX;
+    const mi = Math.round(miles(camp, home));
+    const distF = 0.8 + 0.5 * Math.max(0, 1 - mi / 1500) + (camp[2] === c.state ? 0.1 : 0);
+    // Young players (FR/SO now) still on campus in his 2nd year whose ceiling is at least as high as his.
+    const ret = this.returning(teamId, c.pos);
+    const ahead = ret.filter(pot => pot >= c.pot - 1).length, n = POSITIONS[c.pos][1];
+    const ptF = ahead < n ? 1.25 : ahead === n ? 1.0 : Math.max(0.7, 1 - 0.1 * (ahead - n));
+    const taste = 0.8 + 0.4 * pairNoise(c.id, teamId, (this.seed || 0) + this.year);
+    return { mi, ahead, n, depth: ahead < n ? 'open' : ahead === n ? 'battle' : 'crowded', fit: distF * ptF * taste };
+  }
+  fit(teamId, c) {
+    if (c._f && c._f[0] === teamId) return c._f[1];
+    const f = this.fitInfo(teamId, c).fit;
+    c._f = [teamId, f];
+    return f;
+  }
+  returning(teamId, pos) {
+    this._ret = this._ret || {};
+    const k = teamId + ':' + pos;
+    return this._ret[k] || (this._ret[k] = this.teams[teamId].roster.filter(p => p.pos === pos && p.yr <= 2).map(p => p.pot));
+  }
+
   // User interest vs. the recruit's leading other suitor: share in 0..1.
   // Elite recruits cost more effort, and a big prestige gap to their favourite makes them much harder to flip.
   interest(c, extraPts = 0) {
     const myP = this.userTeam.prestige, theirP = c.aiTeam >= 0 ? this.teams[c.aiTeam].prestige : 55;
     const gap = clamp((myP / theirP) ** (c.stars * 0.8), 0.15, 1.1);
-    const userPull = (pullFor(myP, c) * 20 * STAR_DEMAND[c.stars] + (c.userPts + extraPts) / STAR_COST[c.stars]) * gap;
+    const userPull = (pullFor(myP, c) * 20 * STAR_DEMAND[c.stars] * this.fit(this.user.teamId, c) + (c.userPts + extraPts) / STAR_COST[c.stars]) * gap;
     const total = userPull + c.aiPull;
     return total ? userPull / total : 0;
   }
@@ -339,7 +366,7 @@ export class League {
   ensureSuitorHasRoom(c, r) {
     const full = (id) => this.aiCommitsFor(id) >= this.openSpots(id);
     if (!full(c.aiTeam)) return;
-    const choice = chooseSuitor(this, c.stars, r, (t) => t.id !== this.user.teamId && !full(t.id));
+    const choice = chooseSuitor(this, c, r, (t) => t.id !== this.user.teamId && !full(t.id));
     if (choice) { c.aiTeam = choice.id; c.aiPull = choice.pull; }
     else c.aiTeam = -1;   // every Power 4 class is full: he signs with a non-P4 program
   }
@@ -504,7 +531,7 @@ export class League {
   // ---------------- Persistence ----------------
   save() {
     try {
-      const data = JSON.stringify(this, (k, v) => (k === '_byId' ? undefined : v));
+      const data = JSON.stringify(this, (k, v) => (k.startsWith('_') ? undefined : v));   // _caches are rebuilt
       localStorage.setItem(SAVE_KEY, data);
       return data.length;
     } catch (e) { return 0; }
@@ -564,14 +591,16 @@ function pullFor(prestige, c) { return (prestige / 100) ** (1 + c.stars * 0.4); 
 const STAR_DEMAND = { 5: 1, 4: 0.8, 3: 0.55, 2: 0.35 };
 const STAR_COST = { 5: 6, 4: 2.5, 3: 1.6, 2: 1 };
 // Pick an AI suitor weighted toward prestige (more so for higher-star recruits).
-function chooseSuitor(L, stars, r, ok = () => true) {
+function chooseSuitor(L, c, r, ok = () => true) {
+  const stars = c.stars;
   const cands = L.teams.filter(ok);
   if (!cands.length) return null;
-  const w = cands.map(t => (t.prestige / 100) ** (stars * 2.2));
+  const fits = cands.map(t => L.fit(t.id, c));
+  const w = cands.map((t, i) => (t.prestige / 100) ** (stars * 2.2) * fits[i] ** 2);
   let x = r() * w.reduce((a, b) => a + b, 0), i = 0;
   for (; i < cands.length - 1; i++) { x -= w[i]; if (x <= 0) break; }
   const t = cands[i];
-  return { id: t.id, pull: pullFor(t.prestige, { stars }) * (0.6 + r() * 0.8) * 40 * STAR_DEMAND[stars] };
+  return { id: t.id, pull: pullFor(t.prestige, { stars }) * (0.6 + r() * 0.8) * 40 * STAR_DEMAND[stars] * fits[i] };
 }
 
 // A national recruiting class (~1,500 prospects). Each has an AI favourite and that suitor's pull.
@@ -584,7 +613,6 @@ function makeRecruitClass(L, r) {
   const totalW = posWeights.reduce((s, [, w]) => s + w, 0);
   const out = [];
   let id = 1;
-  const states = ['TX', 'FL', 'GA', 'CA', 'OH', 'AL', 'LA', 'PA', 'NC', 'MI', 'TN', 'SC', 'VA', 'AZ', 'IL', 'NJ', 'MS', 'MD', 'WA', 'OK'];
   for (const [stars, n] of Object.entries(counts)) {
     const st = +stars;
     for (let i = 0; i < n; i++) {
@@ -592,10 +620,12 @@ function makeRecruitClass(L, r) {
       for (const [p, w] of posWeights) { x -= w; if (x <= 0) { pos = p; break; } }
       const ovr = Math.round(({ 5: 76, 4: 68, 3: 60, 2: 52 })[st] + r() * 8);
       const pot = recruitPot(r, st, ovr);
-      // Top prospects draw several suitors; the strongest leads.
+      const c = { id: id++, n: makeName(r), pos, stars: st, ovr, pot, state: pickState(r), aiTeam: -1, aiPull: 0, userPts: 0, alloc: 0, commit: null };
+      // Top prospects draw several suitors; the strongest leads. Suitors favour nearby schools with playing time.
       let s = null;
-      for (let k = 0; k < ({ 5: 3, 4: 2, 3: 1, 2: 1 })[st]; k++) { const c2 = chooseSuitor(L, st, r, (t) => t.id !== L.user.teamId); if (!s || c2.pull > s.pull) s = c2; }
-      out.push({ id: id++, n: makeName(r), pos, stars: st, ovr, pot, state: pick(r, states), aiTeam: s.id, aiPull: s.pull, userPts: 0, effort: 2, commit: null });
+      for (let k = 0; k < ({ 5: 3, 4: 2, 3: 1, 2: 1 })[st]; k++) { const c2 = chooseSuitor(L, c, r, (t) => t.id !== L.user.teamId); if (!s || c2.pull > s.pull) s = c2; }
+      c.aiTeam = s.id; c.aiPull = s.pull;
+      out.push(c);
     }
   }
   // National rank by stars then ovr+pot.

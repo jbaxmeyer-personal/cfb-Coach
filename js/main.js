@@ -1,7 +1,7 @@
 // UI for CFB Coach.
-import { TEAMS, CONFERENCES, POS_ORDER, POSITIONS } from './teams.js?v=1796444790';
-import { League, OFFENSES, DEFENSES, DEFAULT_PLAN, REG_WEEKS, BOARD_MAX, statLine } from './league.js?v=1796444790';
-import { units, starters, grade, gradeCls, starterCount } from './players.js?v=1796444790';
+import { TEAMS, CONFERENCES, POS_ORDER, POSITIONS } from './teams.js?v=1796444901';
+import { League, OFFENSES, DEFENSES, DEFAULT_PLAN, REG_WEEKS, BOARD_MAX, statLine } from './league.js?v=1796444901';
+import { units, starters, grade, gradeCls, starterCount } from './players.js?v=1796444901';
 
 const $ = (s) => document.querySelector(s);
 const view = $('#view');
@@ -179,7 +179,7 @@ function recruit() {
   for (const c of commits) leaving[c.pos] = (leaving[c.pos] || 0) - 1;
   const needs = POS_ORDER.map(p => `<span class="${(leaving[p] || 0) >= 2 ? 'hi' : ''}">${p} ${Math.max(0, leaving[p] || 0)}</span>`).join('');
   const head = `<div class="card"><h3>Class of ${L.year + 1} <span class="r">${commits.length}/${spots} commits</span></h3>
-    <p class="muted" style="margin-top:0">You get <b>${L.weeklyPoints()} points every week</b>. New board recruits start at 0: set each one's points with − / + (hold to move faster) or tap "Split points evenly". The only automatic split is week 1, and only if you haven't set any points yourself. Points freed when someone commits go back to "left"; unassigned points are wasted. Points build up week over week and raise your chance. Elite recruits need more points to move. If your chance is above 55% when he decides, he commits to you. Commitments happen during the season; everyone left signs after the title game.</p>
+    <p class="muted" style="margin-top:0">You get <b>${L.weeklyPoints()} points every week</b>. New board recruits start at 0: set each one's points with − / + (hold to move faster) or tap "Split points evenly". The only automatic split is week 1, and only if you haven't set any points yourself. Points freed when someone commits go back to "left"; unassigned points are wasted. Points build up week over week and raise your chance. Elite recruits need more points to move. A recruit's starting interest depends on your prestige, how far your campus is from his home, whether he sees a path to playing time on your depth chart (Open / Battle / Crowded on each card), and his own taste. If your chance is above 55% when he decides, he commits to you. Commitments happen during the season; everyone left signs after the title game.</p>
     <div class="needs">${needs}</div><p class="muted" style="margin-bottom:0">Players leaving per position, incl. likely draft entrants, minus your commits (red = big need).</p></div>`;
   const seg = `<div class="seg">${[['board', `Board (${L.activeBoard().length}/${BOARD_MAX})`], ['find', 'Find recruits'], ['class', 'My class']].map(([k, v]) => `<button data-sub="${k}" class="${sub.recruit === k ? 'on' : ''}">${v}</button>`).join('')}</div>`;
   let body = '';
@@ -218,11 +218,12 @@ function rcard(c, onBoard) {
     : onBoard && lost ? `<button class="btn small" data-rm="${c.id}">Remove</button>`
     : !onBoard && c.commit == null && !L.board.includes(c.id) && L.phase !== 'done' && L.phase !== 'offseason' ? `<button class="btn small" data-add="${c.id}">+ Board</button>` : '';
   const pct = Math.round(share * 100);
+  const fi = L.fitInfo(L.user.teamId, c);
   const intCls = share >= 0.45 ? 'int-hi' : share >= 0.3 ? 'int-med' : 'int-lo';
   const tracking = L.board.includes(c.id) && c.commit == null;
   const second = lost && onBoard ? `<b class="int-lo">Committed elsewhere: ${c.commit === -1 ? 'non-P4' : T(c.commit).short}</b>`
     : c.commit != null ? leader
-    : `${leader} · ${tracking ? 'Your chance' : 'Interest'}: <b class="${intCls}">${pct}%</b>`;
+    : `${leader} · ${tracking ? 'Chance' : 'Int'} <b class="${intCls}">${pct}%</b> · ${fi.mi} mi · <b class="${fi.depth === 'open' ? 'int-hi' : fi.depth === 'battle' ? 'int-med' : 'int-lo'}">${fi.depth === 'open' ? 'Open' : fi.depth === 'battle' ? 'Battle' : 'Crowded'}</b>`;
   return `<div class="rc ${committed ? 'committed' : lost ? 'lost' : ''}"><div class="info"><b>#${c.rank} ${c.n}</b>
     <span class="line muted">${c.pos} · ${c.state} · ${starsTxt(c.stars)} · Now ${G(c.ovr)} · Pot ${G(c.pot)}</span>
     <span class="line muted">${second}</span>
