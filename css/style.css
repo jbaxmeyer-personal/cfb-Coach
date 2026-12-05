@@ -132,3 +132,5 @@ tr.me td { background: color-mix(in srgb, var(--team) 18%, transparent); }
 .school .s { flex: 1; }
 .school .s small { display: block; color: var(--dim); font-size: 11px; }
 .big { font-size: 34px; font-weight: 900; }
+
+.int-hi { color: #4ade80; } .int-med { color: #facc15; } .int-lo { color: #f87171; }

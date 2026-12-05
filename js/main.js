@@ -8,7 +8,7 @@ const view = $('#view');
 let L = null;
 let tab = 'home';
 let sub = { team: 'depth', recruit: 'board', league: 'top25' };
-let filters = { pos: 'ALL', stars: 0, conf: 'SEC' };
+let filters = { pos: 'ALL', stars: 0, conf: 'SEC', interest: 'ALL', sort: 'rank' };
 
 const T = (id) => TEAMS[id];
 // Generic football helmet in the school's colours: shell = primary, stripe/number = secondary, grey facemask.
@@ -188,8 +188,15 @@ function recruit() {
   } else if (sub.recruit === 'find') {
     const posOpts = ['ALL', ...POS_ORDER].map(p => `<option ${filters.pos === p ? 'selected' : ''}>${p}</option>`).join('');
     const starOpts = [[0, 'All stars'], [5, '5★'], [4, '4★'], [3, '3★'], [2, '2★']].map(([v, l]) => `<option value="${v}" ${filters.stars === v ? 'selected' : ''}>${l}</option>`).join('');
-    const list = L.recruits.filter(c => c.commit == null && (filters.pos === 'ALL' || c.pos === filters.pos) && (!filters.stars || c.stars === filters.stars)).slice(0, 60);
-    body += `<div class="btns" style="margin-bottom:8px"><select id="fpos" style="flex:1">${posOpts}</select><select id="fstars" style="flex:1">${starOpts}</select></div>`
+    const intOpts = [['ALL', 'Any interest'], ['HI', 'High (45%+)'], ['MED', 'Medium (30–44%)'], ['LO', 'Low (<30%)']].map(([v, l]) => `<option value="${v}" ${filters.interest === v ? 'selected' : ''}>${l}</option>`).join('');
+    const sortOpts = [['rank', 'Sort: Rank'], ['interest', 'Sort: Interest']].map(([v, l]) => `<option value="${v}" ${filters.sort === v ? 'selected' : ''}>${l}</option>`).join('');
+    const intOk = (c) => { const i = L.interest(c); return filters.interest === 'HI' ? i >= 0.45 : filters.interest === 'MED' ? i >= 0.3 && i < 0.45 : filters.interest === 'LO' ? i < 0.3 : true; };
+    let list = L.recruits.filter(c => c.commit == null && (filters.pos === 'ALL' || c.pos === filters.pos) && (!filters.stars || c.stars === filters.stars) && intOk(c));
+    if (filters.sort === 'interest') list = list.map(c => [c, L.interest(c)]).sort((a, b) => b[1] - a[1]).map(x => x[0]);
+    list = list.slice(0, 60);
+    body += `<div class="btns" style="margin-bottom:6px"><select id="fpos" style="flex:1">${posOpts}</select><select id="fstars" style="flex:1">${starOpts}</select></div>`
+      + `<div class="btns" style="margin-bottom:8px"><select id="fint" style="flex:1">${intOpts}</select><select id="fsort" style="flex:1">${sortOpts}</select></div>`
+      + (list.length ? '' : '<p class="muted">No uncommitted recruits match these filters.</p>')
       + list.map(c => rcard(c, false)).join('');
   } else {
     body += commits.length ? commits.map(c => rcard(c, false)).join('') : '<p class="muted">No commitments yet.</p>';
@@ -205,7 +212,7 @@ function rcard(c, onBoard) {
     : !onBoard && c.commit == null && !L.board.includes(c.id) && L.phase === 'regular' ? `<button class="btn small" data-add="${c.id}">+ Board</button>` : '';
   return `<div class="rc ${committed ? 'committed' : lost ? 'lost' : ''}"><div class="info"><b>#${c.rank} ${c.n}</b>
     <span class="muted">${c.pos} · ${c.state} · ${starsTxt(c.stars)} · OVR ${c.ovr} · Pot ${grade(c.pot)} · ${leader}</span>
-    ${L.board.includes(c.id) && c.commit == null ? `<div class="bar"><i style="width:${Math.round(share * 100)}%"></i></div><small class="muted">Your chance: ${Math.round(share * 100)}%</small>` : ''}</div>${right}</div>`;
+    ${L.board.includes(c.id) && c.commit == null ? `<div class="bar"><i style="width:${Math.round(share * 100)}%"></i></div><small class="muted">Your chance: ${Math.round(share * 100)}%</small>` : c.commit == null ? `<small class="muted">Interest in you: <b class="${share >= 0.45 ? 'int-hi' : share >= 0.3 ? 'int-med' : 'int-lo'}">${Math.round(share * 100)}%</b></small>` : ''}</div>${right}</div>`;
 }
 
 // ---------------- League ----------------
@@ -363,6 +370,8 @@ document.addEventListener('click', (e) => {
 document.addEventListener('change', (e) => {
   if (e.target.id === 'fpos') { filters.pos = e.target.value; render(); }
   if (e.target.id === 'fstars') { filters.stars = +e.target.value; render(); }
+  if (e.target.id === 'fint') { filters.interest = e.target.value; render(); }
+  if (e.target.id === 'fsort') { filters.sort = e.target.value; render(); }
 });
 $('#modal').addEventListener('click', (e) => { if (e.target.id === 'modal' && !L.offseason) closeModal(); });
 
