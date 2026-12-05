@@ -1,7 +1,7 @@
 // League state: teams, schedule, standings, rankings, playoff, recruiting and the offseason.
-import { TEAMS, POSITIONS, POS_ORDER, ROSTER_MAX, CONFERENCES } from './teams.js?v=1796443634';
-import { rng, makeRoster, autoDepth, repairDepth, units, clamp, gauss, makeName, pick, recruitPot } from './players.js?v=1796443634';
-import { simGame, OFFENSES, DEFENSES, DEFAULT_PLAN } from './sim.js?v=1796443634';
+import { TEAMS, POSITIONS, POS_ORDER, ROSTER_MAX, ROSTER_TARGET, CONFERENCES } from './teams.js?v=1796444790';
+import { rng, makeRoster, autoDepth, repairDepth, units, clamp, gauss, makeName, pick, recruitPot } from './players.js?v=1796444790';
+import { simGame, OFFENSES, DEFENSES, DEFAULT_PLAN } from './sim.js?v=1796444790';
 
 // Orient regular-season games so every team gets home games equal to half its schedule
 // (6 of 12). Every team plays an even number of games, so an Euler circuit through the
@@ -74,6 +74,7 @@ export class League {
     this.makeSchedule(r);
     this.potV2 = true;
     this.schemeV2 = true;
+    this.kpV2 = true;
     this.recruits = makeRecruitClass(this, r);
     this.board = [];                  // user's recruit ids
     this.manualAlloc = false;
@@ -272,7 +273,7 @@ export class League {
     const t = this.teams[teamId];
     // Seniors plus juniors good enough that they'll likely declare for the draft.
     const leaving = t.roster.filter(p => p.yr >= 4 || (p.yr === 3 && p.ovr >= 88)).length;
-    return Math.max(0, Math.min(25, ROSTER_MAX - t.roster.length + leaving - (ROSTER_MAX - 68)));
+    return Math.max(0, Math.min(25, ROSTER_TARGET - t.roster.length + leaving));
   }
   userCommits() { return this.recruits.filter(c => c.commit === this.user.teamId); }
 
@@ -453,6 +454,7 @@ export class League {
       if (c.commit == null || c.commit < 0) continue;
       const t = this.teams[c.commit];
       if (t.roster.length >= ROSTER_MAX) continue;
+      if ((c.pos === 'K' || c.pos === 'P') && t.roster.some(p => p.pos === c.pos)) { trimSpecialists(t, c, this); continue; }
       t.roster.push({ id: this.nextPid++, n: c.n, pos: c.pos, yr: 1, ovr: c.ovr, pot: c.pot, stars: c.stars });
       (report.classes[c.commit] = report.classes[c.commit] || []).push(c);
     }
@@ -516,6 +518,8 @@ export class League {
       if (L.phase === 'regular' && L.games.every(g => !g.box)) balanceHomeAway(L.games, Math.random);
       L.pruneBoard();
       L.migrateAlloc();
+      // One kicker and one punter per team: keep the best of each.
+      if (!L.kpV2) { for (const t of L.teams) { for (const pos of ['K', 'P']) { const ps = t.roster.filter(p => p.pos === pos).sort((a, b) => b.ovr - a.ovr); t.roster = t.roster.filter(p => p.pos !== pos || p === ps[0]); } t._byId = null; t.depth = repairDepth(t.id === L.user.teamId ? t.depth : null, t.roster); } L.kpV2 = true; }
       // v2 potentials: older saves handed out A+ ceilings far too freely.
       // v2 schemes: AI coaches re-pick playbooks under the personnel model.
       if (!L.schemeV2) { const r = Math.random; for (const t of L.teams) if (t.id !== L.user.teamId) t.plan = aiPlan(t, r); L.schemeV2 = true; }
@@ -598,6 +602,14 @@ function makeRecruitClass(L, r) {
   out.sort((a, b) => b.stars - a.stars || (b.ovr + b.pot) - (a.ovr + a.pot));
   out.forEach((c, i) => { c.rank = i + 1; });
   return out;
+}
+
+// A signed K/P joins only if he's better than the incumbent, who then leaves (one of each per team).
+function trimSpecialists(t, c, L) {
+  const cur = t.roster.find(p => p.pos === c.pos);
+  if (cur && c.ovr <= cur.ovr && cur.yr < 4) return;
+  t.roster = t.roster.filter(p => p !== cur);
+  t.roster.push({ id: L.nextPid++, n: c.n, pos: c.pos, yr: 1, ovr: c.ovr, pot: c.pot, stars: c.stars });
 }
 
 function compactBox(b) {

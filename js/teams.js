@@ -73,7 +73,9 @@ export const LAST_NAMES = ['Johnson','Williams','Smith','Brown','Jones','Davis',
 // Roster template: position -> [roster count, starters]
 export const POSITIONS = {
   QB: [4, 1], RB: [4, 1], WR: [8, 3], TE: [4, 1], OL: [13, 5],
-  DL: [10, 4], LB: [8, 3], CB: [7, 2], S: [6, 2], K: [2, 1], P: [2, 1],
+  DL: [10, 4], LB: [8, 3], CB: [7, 2], S: [6, 2], K: [1, 1], P: [1, 1],
 };
 export const POS_ORDER = ['QB', 'RB', 'WR', 'TE', 'OL', 'DL', 'LB', 'CB', 'S', 'K', 'P'];
 export const ROSTER_MAX = 85;
+// Target roster size: one of everything in the template (66).
+export const ROSTER_TARGET = Object.values(POSITIONS).reduce((s, [n]) => s + n, 0);
