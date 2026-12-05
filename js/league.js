@@ -1,7 +1,7 @@
 // League state: teams, schedule, standings, rankings, playoff, recruiting and the offseason.
-import { TEAMS, POSITIONS, POS_ORDER, ROSTER_MAX, CONFERENCES } from './teams.js?v=1796435377';
-import { rng, makeRoster, autoDepth, repairDepth, units, clamp, gauss, makeName, pick } from './players.js?v=1796435377';
-import { simGame, OFFENSES, DEFENSES, DEFAULT_PLAN } from './sim.js?v=1796435377';
+import { TEAMS, POSITIONS, POS_ORDER, ROSTER_MAX, CONFERENCES } from './teams.js?v=1796435531';
+import { rng, makeRoster, autoDepth, repairDepth, units, clamp, gauss, makeName, pick, recruitPot } from './players.js?v=1796435531';
+import { simGame, OFFENSES, DEFENSES, DEFAULT_PLAN } from './sim.js?v=1796435531';
 
 // Orient regular-season games so every team gets home games equal to half its schedule
 // (6 of 12). Every team plays an even number of games, so an Euler circuit through the
@@ -71,6 +71,7 @@ export class League {
     this.news = [];
     for (const t of this.teams) { t.w = 0; t.l = 0; t.rw = 0; t.rl = 0; t.cw = 0; t.cl = 0; t.pf = 0; t.pa = 0; t.depth = repairDepth(t.depth, t.roster); t._byId = null; }
     this.makeSchedule(r);
+    this.potV2 = true;
     this.recruits = makeRecruitClass(this, r);
     this.board = [];                  // user's recruit ids
     this.rankings = this.computeRankings(true);
@@ -388,8 +389,10 @@ export class League {
       t.roster = t.roster.filter(p => !leaving.includes(p));
       // Progression for returning players.
       for (const p of t.roster) {
-        const grow = Math.max(0, (p.pot - p.ovr) * (0.34 + r() * 0.2)) + 1 + gauss(r) * 1.5 + (t.prestige - 70) * 0.03;
-        p.ovr = clamp(Math.round(p.ovr + grow), 35, 99);
+        // Players close a big chunk of the gap to their potential each year and never pass it.
+        const gap = Math.max(0, p.pot - p.ovr);
+        const grow = gap * (0.38 + r() * 0.22) + gauss(r) * 1 + (t.prestige - 70) * 0.03;
+        p.ovr = clamp(Math.round(p.ovr + Math.max(0, grow)), 35, p.pot);
         p.yr++;
       }
     }
@@ -408,7 +411,7 @@ export class League {
         const need = POSITIONS[pos][0] - t.roster.filter(p => p.pos === pos).length;
         for (let i = 0; i < need; i++) {
           const ovr = clamp(Math.round(58 + t.prestige * 0.16 + gauss(r) * 5), 45, 88);
-          const p = { id: this.nextPid++, n: makeName(r), pos, yr: 2 + Math.floor(r() * 3), ovr, pot: clamp(ovr + Math.round(r() * 6), ovr, 99), stars: 0, portal: true };
+          const p = { id: this.nextPid++, n: makeName(r), pos, yr: 2 + Math.floor(r() * 3), ovr, pot: clamp(ovr + Math.round(r() * 5), ovr, 99), stars: 0, portal: true };
           t.roster.push(p);
           if (t.id === u.id) report.transfers.push(p);
         }
@@ -461,6 +464,13 @@ export class League {
       if (L.phase === 'regular' && L.games.every(g => !g.box)) balanceHomeAway(L.games, Math.random);
       L.pruneBoard();
       L.migrateAlloc();
+      // v2 potentials: older saves handed out A+ ceilings far too freely.
+      if (!L.potV2) {
+        const r = Math.random;
+        for (const c of L.recruits) c.pot = recruitPot(r, c.stars, c.ovr);
+        for (const t of L.teams) for (const p of t.roster) p.pot = clamp(Math.min(p.pot, p.ovr + 12 - (p.yr - 1) * 2.5), p.ovr, 99);
+        L.potV2 = true;
+      }
       return L;
     } catch (e) { return null; }
   }
@@ -513,7 +523,7 @@ function makeRecruitClass(L, r) {
       let x = r() * totalW, pos = 'QB';
       for (const [p, w] of posWeights) { x -= w; if (x <= 0) { pos = p; break; } }
       const ovr = Math.round(({ 5: 76, 4: 68, 3: 60, 2: 52 })[st] + r() * 8);
-      const pot = clamp(Math.round(({ 5: 94, 4: 88, 3: 80, 2: 72 })[st] + r() * 8), ovr + 5, 99);
+      const pot = recruitPot(r, st, ovr);
       // Top prospects draw several suitors; the strongest leads.
       let s = null;
       for (let k = 0; k < ({ 5: 3, 4: 2, 3: 1, 2: 1 })[st]; k++) { const c2 = chooseSuitor(L, st, r, (t) => t.id !== L.user.teamId); if (!s || c2.pull > s.pull) s = c2; }

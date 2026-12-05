@@ -1,5 +1,5 @@
 // Player generation, depth charts and unit ratings.
-import { FIRST_NAMES, LAST_NAMES, POSITIONS, POS_ORDER } from './teams.js?v=1796435377';
+import { FIRST_NAMES, LAST_NAMES, POSITIONS, POS_ORDER } from './teams.js?v=1796435531';
 
 export function rng(seed) {
   let a = seed >>> 0;
@@ -13,6 +13,12 @@ export function rng(seed) {
 }
 export const pick = (r, arr) => arr[Math.floor(r() * arr.length)];
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+// One letter scale for both current rating (OVR) and ceiling (potential).
+const GRADES = [[93, 'A+'], [89, 'A'], [86, 'A-'], [83, 'B+'], [79, 'B'], [76, 'B-'], [73, 'C+'], [69, 'C'], [66, 'C-'], [63, 'D+'], [59, 'D'], [55, 'D-']];
+export const grade = (v) => { for (const [min, g] of GRADES) if (v >= min) return g; return 'F'; };
+export const gradeCls = (v) => (v >= 86 ? 'g-a' : v >= 76 ? 'g-b' : v >= 66 ? 'g-c' : 'g-d');
+// Recruit ceiling by star rating: elite (A+) potential is rare, even among 5-stars.
+export const recruitPot = (r, stars, ovr) => clamp(Math.round(({ 5: 88, 4: 82, 3: 74, 2: 66 })[stars] + r() * 8 + gauss(r) * 2.5), ovr + 3, 99);
 export const gauss = (r) => (r() + r() + r() + r() - 2) / 0.8165; // ~N(0,1)
 
 export function makeName(r) { return `${pick(r, FIRST_NAMES)} ${pick(r, LAST_NAMES)}`; }
@@ -22,7 +28,7 @@ export function makePlayer(r, league, pos, yr, teamPrestige) {
   // Better programs have better rosters; upperclassmen have developed more.
   const base = 52 + teamPrestige * 0.22 + (yr - 1) * 4.5;
   const ovr = clamp(Math.round(base + gauss(r) * 6), 40, 97);
-  const pot = clamp(Math.round(ovr + 4 + r() * 14 - (yr - 1) * 2), ovr, 99);
+  const pot = clamp(Math.round(ovr + 2 + r() * 10 - (yr - 1) * 2.5), ovr, 99);
   const stars = ovr >= 84 ? 5 : ovr >= 76 ? 4 : ovr >= 66 ? 3 : 2;
   return { id: league.nextPid++, n: makeName(r), pos, yr, ovr, pot, stars };
 }

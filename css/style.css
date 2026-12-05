@@ -140,3 +140,5 @@ tr.me td { background: color-mix(in srgb, var(--team) 18%, transparent); }
 .ptsbar { display: flex; justify-content: space-around; text-align: center; padding: 8px; }
 .ptsbar b { display: block; font-size: 20px; }
 .ptsbar small { color: var(--dim); font-size: 11px; }
+.gr { font-weight: 800; }
+.g-a { color: #4ade80; } .g-b { color: #a3e635; } .g-c { color: #facc15; } .g-d { color: #f87171; }
