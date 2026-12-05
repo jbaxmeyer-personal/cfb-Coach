@@ -1,7 +1,7 @@
 // UI for CFB Coach.
-import { TEAMS, CONFERENCES, POS_ORDER, POSITIONS } from './teams.js?v=1796442907';
-import { League, OFFENSES, DEFENSES, DEFAULT_PLAN, REG_WEEKS, BOARD_MAX, statLine } from './league.js?v=1796442907';
-import { units, starters, grade, gradeCls, starterCount } from './players.js?v=1796442907';
+import { TEAMS, CONFERENCES, POS_ORDER, POSITIONS } from './teams.js?v=1796443245';
+import { League, OFFENSES, DEFENSES, DEFAULT_PLAN, REG_WEEKS, BOARD_MAX, statLine } from './league.js?v=1796443245';
+import { units, starters, grade, gradeCls, starterCount } from './players.js?v=1796443245';
 
 const $ = (s) => document.querySelector(s);
 const view = $('#view');
@@ -323,10 +323,10 @@ function showOffseason(rep) {
   const offers = rep.offers.map(id => `<button class="school" data-job="${id}">${logo(id)}<div class="s"><b>${T(id).name}</b><small>${CONFERENCES[T(id).conf] || 'Independent'} · Prestige ${L.team(id).prestige}</small></div><span>Accept →</span></button>`).join('');
   modal(`<h2 style="margin:4px 0">${rep.fired ? '❌ You\'ve been fired' : `${L.year} offseason`}</h2>
     <p class="muted">${rep.fired ? `${T(u.id).name} let you go after missing expectations.` : rep.hotSeat >= 1 ? '🔥 You\'re on the hot seat. Another bad year and you\'re out.' : rep.perf >= 2 ? 'The administration is thrilled.' : 'A steady year.'} Reputation ${L.user.rep}. Program prestige now ${u.prestige}.</p>
-    <div class="card"><h3>Signing class · #${classRank || '—'} nationally</h3>${cls.length ? cls.map(c => `<div class="game"><div class="wk">${c.pos}</div><div class="opp">${c.n} <span class="muted">${c.state}</span></div><div class="res">${starsTxt(c.stars)} ${G(c.ovr)} → ${G(c.pot)}</div></div>`).join('') : '<p class="muted">No signees.</p>'}</div>
+    <div class="card"><h3>Signing class · #${classRank || '—'} nationally</h3>${cls.length ? cls.map(c => `<div class="game"><div class="wk">${c.pos}</div><div class="opp">${c.n} <span class="muted">${c.state}</span></div><div class="res">${starsTxt(c.stars)} ${G(c.ovr)}</div></div>`).join('') : '<p class="muted">No signees.</p>'}</div>
     ${(rep.training || []).length ? `<div class="card"><h3>Training results</h3>${rep.training.slice().sort((a, b) => (b.to - b.from) - (a.to - a.from) || b.to - a.to).map(x => `<div class="game"><div class="wk">${x.pos}</div><div class="opp">${x.n} <span class="muted">${YR[x.yr]}→${YR[x.yr + 1] || 'SR'}</span></div><div class="res">${grade(x.from) === grade(x.to) ? `<span class="muted">${G(x.to)} —</span>` : `${G(x.from)} → ${G(x.to)}`}</div></div>`).join('')}</div>` : ''}
     <div class="card"><h3>Departures (${rep.departures.length})</h3>${rep.departures.map(d => `<div class="game"><div class="wk">${d.pos}</div><div class="opp">${d.n}</div><div class="res muted">${G(d.ovr)} · ${d.draft ? 'Draft' : 'Grad'}</div></div>`).join('') || '<p class="muted">None.</p>'}</div>
-    ${rep.transfers.length ? `<div class="card"><h3>Transfer portal adds (${rep.transfers.length})</h3>${rep.transfers.map(p => `<div class="game"><div class="wk">${p.pos}</div><div class="opp">${p.n}</div><div class="res">${G(p.ovr)} → ${G(p.pot)}</div></div>`).join('')}</div>` : ''}
+    ${rep.transfers.length ? `<div class="card"><h3>Transfer portal adds (${rep.transfers.length})</h3>${rep.transfers.map(p => `<div class="game"><div class="wk">${p.pos}</div><div class="opp">${p.n}</div><div class="res">${G(p.ovr)}</div></div>`).join('')}</div>` : ''}
     <div class="card"><h3>${rep.fired ? 'Schools willing to hire you' : 'Job offers'}</h3>${offers || '<p class="muted">No offers this year.</p>'}</div>
     ${rep.fired && !rep.offers.length ? '' : rep.fired ? '' : `<button class="btn primary" data-job="-1">Stay at ${T(u.id).name} →</button>`}
     ${rep.fired && !rep.offers.length ? '<button class="btn primary" data-act="newgame">Start over</button>' : ''}`, true);
