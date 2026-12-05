@@ -1,7 +1,7 @@
 // League state: teams, schedule, standings, rankings, playoff, recruiting and the offseason.
-import { TEAMS, POSITIONS, POS_ORDER, ROSTER_MAX, CONFERENCES } from './teams.js';
-import { rng, makeRoster, autoDepth, repairDepth, units, clamp, gauss, makeName, pick } from './players.js';
-import { simGame, OFFENSES, DEFENSES, DEFAULT_PLAN } from './sim.js';
+import { TEAMS, POSITIONS, POS_ORDER, ROSTER_MAX, CONFERENCES } from './teams.js?v=1796435067';
+import { rng, makeRoster, autoDepth, repairDepth, units, clamp, gauss, makeName, pick } from './players.js?v=1796435067';
+import { simGame, OFFENSES, DEFENSES, DEFAULT_PLAN } from './sim.js?v=1796435067';
 
 // Orient regular-season games so every team gets home games equal to half its schedule
 // (6 of 12). Every team plays an even number of games, so an Euler circuit through the

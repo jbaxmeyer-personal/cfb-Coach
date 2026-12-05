@@ -1,5 +1,5 @@
 // Drive-by-drive game simulation. Produces a box score; no play-by-play is shown.
-import { units, starters, clamp, gauss } from './players.js';
+import { units, starters, clamp, gauss } from './players.js?v=1796435067';
 
 export const OFFENSES = {
   airraid: { name: 'Air Raid', passRate: 0.64, pass: 4, rush: -4, desc: 'Throw it all over the field. Needs a QB and receivers.' },

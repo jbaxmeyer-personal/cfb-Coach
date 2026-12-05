@@ -17,3 +17,5 @@ A simple college football coaching sim for mobile web. Pick a Power 4 school (or
 | `js/sim.js` | Drive-by-drive game simulation and box scores |
 | `js/league.js` | Season, schedule, rankings, playoff, recruiting, offseason, saves |
 | `js/main.js` | Mobile UI |
+
+After changing any file, run `./bump.sh` before committing. It stamps a version on every CSS/JS reference so phones don't keep serving stale cached modules.
