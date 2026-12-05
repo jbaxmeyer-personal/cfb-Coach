@@ -136,3 +136,7 @@ tr.me td { background: color-mix(in srgb, var(--team) 18%, transparent); }
 .big { font-size: 34px; font-weight: 900; }
 
 .int-hi { color: #4ade80; } .int-med { color: #facc15; } .int-lo { color: #f87171; }
+.rc .eff .pts { min-width: 28px; text-align: center; font-weight: 800; align-self: center; }
+.ptsbar { display: flex; justify-content: space-around; text-align: center; padding: 8px; }
+.ptsbar b { display: block; font-size: 20px; }
+.ptsbar small { color: var(--dim); font-size: 11px; }

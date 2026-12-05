@@ -1,7 +1,7 @@
 // League state: teams, schedule, standings, rankings, playoff, recruiting and the offseason.
-import { TEAMS, POSITIONS, POS_ORDER, ROSTER_MAX, CONFERENCES } from './teams.js?v=1796435067';
-import { rng, makeRoster, autoDepth, repairDepth, units, clamp, gauss, makeName, pick } from './players.js?v=1796435067';
-import { simGame, OFFENSES, DEFENSES, DEFAULT_PLAN } from './sim.js?v=1796435067';
+import { TEAMS, POSITIONS, POS_ORDER, ROSTER_MAX, CONFERENCES } from './teams.js?v=1796435377';
+import { rng, makeRoster, autoDepth, repairDepth, units, clamp, gauss, makeName, pick } from './players.js?v=1796435377';
+import { simGame, OFFENSES, DEFENSES, DEFAULT_PLAN } from './sim.js?v=1796435377';
 
 // Orient regular-season games so every team gets home games equal to half its schedule
 // (6 of 12). Every team plays an even number of games, so an Euler circuit through the
@@ -257,24 +257,36 @@ export class League {
   addToBoard(id) {
     this.pruneBoard();
     if (this.board.includes(id) || this.board.length >= BOARD_MAX) return false;
-    this.board.push(id); return true;
+    this.board.push(id);
+    const c = this.recruits.find(x => x.id === id);
+    if (c) { c.alloc = 0; c.alloc = Math.min(10, Math.max(0, this.pointsLeft())); }
+    return true;
   }
   removeFromBoard(id) { this.board = this.board.filter(x => x !== id); }
-  // Points a board recruit gets each week at his current effort level (Low/Med/High = 1x/2x/3x weight).
-  weeklyPtsFor(c) {
-    const active = this.board.map(id => this.recruits.find(x => x.id === id)).filter(x => x && x.commit == null);
-    const total = active.reduce((s, x) => s + (x.effort || 1), 0) || 1;
-    return Math.round(this.weeklyPoints() * (c.effort || 1) / total);
+  // Points: you choose exactly how many of your weekly points each board recruit gets.
+  activeBoard() { return this.board.map(id => this.recruits.find(x => x.id === id)).filter(x => x && x.commit == null); }
+  allocated() { return this.activeBoard().reduce((s, c) => s + (c.alloc || 0), 0); }
+  pointsLeft() { return this.weeklyPoints() - this.allocated(); }
+  setAlloc(id, v) {
+    const c = this.recruits.find(x => x.id === id);
+    if (!c || c.commit != null) return;
+    const max = (c.alloc || 0) + this.pointsLeft();
+    c.alloc = clamp(Math.round(v), 0, max);
   }
-  // Spend points on a board recruit (1-3 = light/medium/heavy).
-  setEffort(id, level) { const c = this.recruits.find(x => x.id === id); if (c && c.commit == null) c.effort = level; }
+  // Older saves used 1-3 effort weights: convert to a points split once.
+  migrateAlloc() {
+    const act = this.activeBoard();
+    if (!act.length || act.every(c => c.alloc != null)) return;
+    const tot = act.reduce((s, c) => s + (c.effort || 1), 0);
+    for (const c of act) c.alloc = Math.floor(this.weeklyPoints() * (c.effort || 1) / tot);
+  }
 
   // User interest vs. the recruit's leading other suitor: share in 0..1.
   // Elite recruits cost more effort, and a big prestige gap to their favourite makes them much harder to flip.
-  interest(c) {
+  interest(c, extraPts = 0) {
     const myP = this.userTeam.prestige, theirP = c.aiTeam >= 0 ? this.teams[c.aiTeam].prestige : 55;
     const gap = clamp((myP / theirP) ** (c.stars * 0.8), 0.15, 1.1);
-    const userPull = (pullFor(myP, c) * 20 * STAR_DEMAND[c.stars] + c.userPts / STAR_COST[c.stars]) * gap;
+    const userPull = (pullFor(myP, c) * 20 * STAR_DEMAND[c.stars] + (c.userPts + extraPts) / STAR_COST[c.stars]) * gap;
     const total = userPull + c.aiPull;
     return total ? userPull / total : 0;
   }
@@ -291,11 +303,9 @@ export class League {
   }
 
   recruitingWeek(r) {
-    // User effort: points split across board by effort level.
-    const pts = this.weeklyPoints();
-    const active = this.board.map(id => this.recruits.find(c => c.id === id)).filter(c => c && c.commit == null);
-    const totalEffort = active.reduce((s, c) => s + (c.effort || 1), 0) || 1;
-    for (const c of active) c.userPts += pts * (c.effort || 1) / totalEffort;
+    // Each board recruit gets the points you assigned him (unassigned points are wasted).
+    this.migrateAlloc();
+    for (const c of this.activeBoard()) c.userPts += c.alloc || 0;
     // Commitments: as the season goes on, recruits pick a side.
     const spots = this.openSpots(this.user.teamId);
     for (const c of this.recruits) {
@@ -450,6 +460,7 @@ export class League {
       // Older saves had lopsided home/away splits: re-balance if the season hasn't started.
       if (L.phase === 'regular' && L.games.every(g => !g.box)) balanceHomeAway(L.games, Math.random);
       L.pruneBoard();
+      L.migrateAlloc();
       return L;
     } catch (e) { return null; }
   }
