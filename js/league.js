@@ -1,7 +1,7 @@
 // League state: teams, schedule, standings, rankings, playoff, recruiting and the offseason.
-import { TEAMS, POSITIONS, POS_ORDER, ROSTER_MAX, CONFERENCES } from './teams.js?v=1796442189';
-import { rng, makeRoster, autoDepth, repairDepth, units, clamp, gauss, makeName, pick, recruitPot } from './players.js?v=1796442189';
-import { simGame, OFFENSES, DEFENSES, DEFAULT_PLAN } from './sim.js?v=1796442189';
+import { TEAMS, POSITIONS, POS_ORDER, ROSTER_MAX, CONFERENCES } from './teams.js?v=1796442630';
+import { rng, makeRoster, autoDepth, repairDepth, units, clamp, gauss, makeName, pick, recruitPot } from './players.js?v=1796442630';
+import { simGame, OFFENSES, DEFENSES, DEFAULT_PLAN } from './sim.js?v=1796442630';
 
 // Orient regular-season games so every team gets home games equal to half its schedule
 // (6 of 12). Every team plays an even number of games, so an Euler circuit through the
@@ -76,6 +76,7 @@ export class League {
     this.schemeV2 = true;
     this.recruits = makeRecruitClass(this, r);
     this.board = [];                  // user's recruit ids
+    this.manualAlloc = false;
     this.rankings = this.computeRankings(true);
     this.preseasonRank = Object.fromEntries(this.rankings.map((id, i) => [id, i + 1]));
     // Expected wins (for job security) from preseason strength rank.
@@ -271,9 +272,9 @@ export class League {
     const n = this.activeBoard().length;
     if (n !== this._activeN) { this._activeN = n; this.boardChanged(); }
   }
-  // Until the user edits points by hand, the weekly budget is spread evenly across the board.
+  // Before week 1 is played (and until the user edits points), the budget is spread evenly across the board.
+  // After that, points only move when the user moves them.
   boardChanged() {
-    if (!this.activeBoard().length) this.manualAlloc = false;
     if (!this.manualAlloc) this.spreadAlloc();
   }
   spreadAlloc() {
@@ -339,6 +340,7 @@ export class League {
     // Each board recruit gets the points you assigned him (unassigned points are wasted).
     this.migrateAlloc();
     for (const c of this.activeBoard()) c.userPts += c.alloc || 0;
+    this.manualAlloc = true;   // auto-spread is only for the opening week
     // Commitments: as the season goes on, recruits pick a side.
     const spots = this.openSpots(this.user.teamId);
     for (const c of this.recruits) {
