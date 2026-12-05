@@ -1,7 +1,7 @@
 // League state: teams, schedule, standings, rankings, playoff, recruiting and the offseason.
-import { TEAMS, POSITIONS, POS_ORDER, ROSTER_MAX, CONFERENCES } from './teams.js?v=1796442630';
-import { rng, makeRoster, autoDepth, repairDepth, units, clamp, gauss, makeName, pick, recruitPot } from './players.js?v=1796442630';
-import { simGame, OFFENSES, DEFENSES, DEFAULT_PLAN } from './sim.js?v=1796442630';
+import { TEAMS, POSITIONS, POS_ORDER, ROSTER_MAX, CONFERENCES } from './teams.js?v=1796442636';
+import { rng, makeRoster, autoDepth, repairDepth, units, clamp, gauss, makeName, pick, recruitPot } from './players.js?v=1796442636';
+import { simGame, OFFENSES, DEFENSES, DEFAULT_PLAN } from './sim.js?v=1796442636';
 
 // Orient regular-season games so every team gets home games equal to half its schedule
 // (6 of 12). Every team plays an even number of games, so an Euler circuit through the
@@ -290,8 +290,7 @@ export class League {
     const c = this.recruits.find(x => x.id === id);
     if (c) {
       c.alloc = 0;
-      if (this.manualAlloc) c.alloc = Math.min(Math.floor(this.weeklyPoints() / this.activeBoard().length), Math.max(0, this.pointsLeft()));
-      else this.spreadAlloc();
+      if (!this.manualAlloc) this.spreadAlloc();   // after week 1, new adds start at 0 until you assign points
     }
     return true;
   }
