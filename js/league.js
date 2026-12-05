@@ -1,7 +1,7 @@
 // League state: teams, schedule, standings, rankings, playoff, recruiting and the offseason.
-import { TEAMS, POSITIONS, POS_ORDER, ROSTER_MAX, CONFERENCES } from './teams.js?v=1796442636';
-import { rng, makeRoster, autoDepth, repairDepth, units, clamp, gauss, makeName, pick, recruitPot } from './players.js?v=1796442636';
-import { simGame, OFFENSES, DEFENSES, DEFAULT_PLAN } from './sim.js?v=1796442636';
+import { TEAMS, POSITIONS, POS_ORDER, ROSTER_MAX, CONFERENCES } from './teams.js?v=1796442709';
+import { rng, makeRoster, autoDepth, repairDepth, units, clamp, gauss, makeName, pick, recruitPot } from './players.js?v=1796442709';
+import { simGame, OFFENSES, DEFENSES, DEFAULT_PLAN } from './sim.js?v=1796442709';
 
 // Orient regular-season games so every team gets home games equal to half its schedule
 // (6 of 12). Every team plays an even number of games, so an Euler circuit through the
@@ -135,7 +135,19 @@ export class League {
     this.news = [];
     this.newsLabel = this.phase === 'regular' ? `Week ${this.week}` : this.phase === 'ccg' ? 'Championship week' : (['', 'Playoff first round', 'Quarterfinals', 'Semifinals', 'National Championship'][this.round] || 'Playoffs');
     const games = this.weekGames().filter(g => !g.box);
+    const preRank = (id) => this.rankOf(id);   // rankings going into the week
     for (const g of games) this.playGame(g, r);
+    // Upsets: a Top 25 team loses to an unranked team, or to a team ranked 8+ spots lower.
+    for (const g of games) {
+      const hw = g.score[0] > g.score[1];
+      const W = hw ? g.h : g.a, Lo = hw ? g.a : g.h;
+      const rw = preRank(W), rl = preRank(Lo);
+      if (rl <= 25 && (rw > 25 || rw - rl >= 8)) {
+        const tag = (id, rk) => `${rk <= 25 ? `#${rk} ` : 'Unranked '}${TEAMS[id].name}`;
+        const sc = `${Math.max(...g.score)}-${Math.min(...g.score)}`;
+        this.news.push(`🚨 Upset: ${tag(W, rw)} beat ${tag(Lo, rl)} ${sc}${g.overtimes ? ' (OT)' : ''}.`);
+      }
+    }
     // Recruiting runs through the postseason; every prospect has signed by the title game.
     const finalWeek = this.phase === 'playoff' && this.round === 4;
     this.recruitingWeek(r);
@@ -354,7 +366,7 @@ export class League {
       } else if (share < 0.45 || !this.board.includes(c.id)) {
         this.ensureSuitorHasRoom(c, r);
         c.commit = c.aiTeam;
-        if (this.board.includes(c.id)) this.news.push(`${c.n} (${c.pos}, ${'★'.repeat(c.stars)}) committed to ${this.commitName(c)}.`);
+        if (this.board.includes(c.id)) this.news.push(`❌ Board recruit ${'★'.repeat(c.stars)} ${c.pos} ${c.n} committed to ${this.commitName(c)}.`);
       }
     }
     this.pruneBoard();
@@ -370,7 +382,7 @@ export class League {
         if (announce) this.news.push(`✍️ ${'★'.repeat(c.stars)} ${c.pos} ${c.n} signed with ${TEAMS[this.user.teamId].name}!`);
       } else {
         this.ensureSuitorHasRoom(c, r); c.commit = c.aiTeam;
-        if (announce && this.board.includes(c.id)) this.news.push(`${c.n} (${c.pos}, ${'★'.repeat(c.stars)}) signed with ${this.commitName(c)}.`);
+        if (announce && this.board.includes(c.id)) this.news.push(`❌ Board recruit ${'★'.repeat(c.stars)} ${c.pos} ${c.n} signed with ${this.commitName(c)}.`);
       }
     }
     if (announce) this.news.push('📝 National Signing Day: every remaining recruit has signed.');
