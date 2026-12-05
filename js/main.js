@@ -1,7 +1,7 @@
 // UI for CFB Coach.
-import { TEAMS, CONFERENCES, POS_ORDER, POSITIONS } from './teams.js?v=1796441823';
-import { League, OFFENSES, DEFENSES, DEFAULT_PLAN, REG_WEEKS, BOARD_MAX, statLine } from './league.js?v=1796441823';
-import { units, starters, grade, gradeCls, starterCount } from './players.js?v=1796441823';
+import { TEAMS, CONFERENCES, POS_ORDER, POSITIONS } from './teams.js?v=1796442088';
+import { League, OFFENSES, DEFENSES, DEFAULT_PLAN, REG_WEEKS, BOARD_MAX, statLine } from './league.js?v=1796442088';
+import { units, starters, grade, gradeCls, starterCount } from './players.js?v=1796442088';
 
 const $ = (s) => document.querySelector(s);
 const view = $('#view');
@@ -183,7 +183,8 @@ function recruit() {
     <div class="needs">${needs}</div><p class="muted" style="margin-bottom:0">Players leaving per position, incl. likely draft entrants, minus your commits (red = big need).</p></div>`;
   const seg = `<div class="seg">${[['board', `Board (${L.activeBoard().length}/${BOARD_MAX})`], ['find', 'Find recruits'], ['class', 'My class']].map(([k, v]) => `<button data-sub="${k}" class="${sub.recruit === k ? 'on' : ''}">${v}</button>`).join('')}</div>`;
   let body = '';
-  if (L.phase !== 'regular') body = `<p class="muted">Recruiting is closed until the regular season. Signed players join your roster in the offseason.</p>`;
+  if (L.phase === 'done' || L.phase === 'offseason') body = `<p class="muted">Every recruit has signed. Recruiting reopens with the new season; your class joins the roster in the offseason.</p>`;
+  else if (L.phase !== 'regular') body = `<p class="muted">Recruiting continues through the postseason. Everyone left signs after the National Championship.</p>`;
   if (sub.recruit === 'board') {
     const left = L.pointsLeft();
     body += `<div class="card ptsbar"><div><b>${L.weeklyPoints()}</b><small>per week</small></div><div><b>${L.allocated()}</b><small>assigned</small></div><div><b class="${left > 0 ? 'int-med' : 'int-hi'}">${left}</b><small>left</small></div></div>`;
@@ -214,7 +215,7 @@ function rcard(c, onBoard) {
   const right = onBoard && c.commit == null
     ? `<div class="effwrap"><div class="eff"><button data-alloc="${c.id}:-1">−</button><span class="pts">${c.alloc || 0}</span><button data-alloc="${c.id}:1">+</button><button data-rm="${c.id}" title="Remove from board">✕</button></div><small class="muted">pts/wk · +${Math.max(0, Math.round((L.interest(c, c.alloc || 0) - share) * 100))}% next wk</small></div>`
     : onBoard && lost ? `<button class="btn small" data-rm="${c.id}">Remove</button>`
-    : !onBoard && c.commit == null && !L.board.includes(c.id) && L.phase === 'regular' ? `<button class="btn small" data-add="${c.id}">+ Board</button>` : '';
+    : !onBoard && c.commit == null && !L.board.includes(c.id) && L.phase !== 'done' && L.phase !== 'offseason' ? `<button class="btn small" data-add="${c.id}">+ Board</button>` : '';
   const pct = Math.round(share * 100);
   const intCls = share >= 0.45 ? 'int-hi' : share >= 0.3 ? 'int-med' : 'int-lo';
   const tracking = L.board.includes(c.id) && c.commit == null;
@@ -322,6 +323,7 @@ function showOffseason(rep) {
   modal(`<h2 style="margin:4px 0">${rep.fired ? '❌ You\'ve been fired' : `${L.year} offseason`}</h2>
     <p class="muted">${rep.fired ? `${T(u.id).name} let you go after missing expectations.` : rep.hotSeat >= 1 ? '🔥 You\'re on the hot seat. Another bad year and you\'re out.' : rep.perf >= 2 ? 'The administration is thrilled.' : 'A steady year.'} Reputation ${L.user.rep}. Program prestige now ${u.prestige}.</p>
     <div class="card"><h3>Signing class · #${classRank || '—'} nationally</h3>${cls.length ? cls.map(c => `<div class="game"><div class="wk">${c.pos}</div><div class="opp">${c.n} <span class="muted">${c.state}</span></div><div class="res">${starsTxt(c.stars)} ${G(c.ovr)} → ${G(c.pot)}</div></div>`).join('') : '<p class="muted">No signees.</p>'}</div>
+    ${(rep.training || []).length ? `<div class="card"><h3>Training results</h3>${rep.training.slice().sort((a, b) => (b.to - b.from) - (a.to - a.from) || b.to - a.to).map(x => `<div class="game"><div class="wk">${x.pos}</div><div class="opp">${x.n} <span class="muted">${YR[x.yr]}→${YR[x.yr + 1] || 'SR'}</span></div><div class="res">${grade(x.from) === grade(x.to) ? `<span class="muted">${G(x.to)} —</span>` : `${G(x.from)} → ${G(x.to)}`}</div></div>`).join('')}</div>` : ''}
     <div class="card"><h3>Departures (${rep.departures.length})</h3>${rep.departures.map(d => `<div class="game"><div class="wk">${d.pos}</div><div class="opp">${d.n}</div><div class="res muted">${G(d.ovr)} · ${d.draft ? 'Draft' : 'Grad'}</div></div>`).join('') || '<p class="muted">None.</p>'}</div>
     ${rep.transfers.length ? `<div class="card"><h3>Transfer portal adds (${rep.transfers.length})</h3>${rep.transfers.map(p => `<div class="game"><div class="wk">${p.pos}</div><div class="opp">${p.n}</div><div class="res">${G(p.ovr)} → ${G(p.pot)}</div></div>`).join('')}</div>` : ''}
     <div class="card"><h3>${rep.fired ? 'Schools willing to hire you' : 'Job offers'}</h3>${offers || '<p class="muted">No offers this year.</p>'}</div>

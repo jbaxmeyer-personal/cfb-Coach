@@ -1,7 +1,7 @@
 // League state: teams, schedule, standings, rankings, playoff, recruiting and the offseason.
-import { TEAMS, POSITIONS, POS_ORDER, ROSTER_MAX, CONFERENCES } from './teams.js?v=1796441823';
-import { rng, makeRoster, autoDepth, repairDepth, units, clamp, gauss, makeName, pick, recruitPot } from './players.js?v=1796441823';
-import { simGame, OFFENSES, DEFENSES, DEFAULT_PLAN } from './sim.js?v=1796441823';
+import { TEAMS, POSITIONS, POS_ORDER, ROSTER_MAX, CONFERENCES } from './teams.js?v=1796442088';
+import { rng, makeRoster, autoDepth, repairDepth, units, clamp, gauss, makeName, pick, recruitPot } from './players.js?v=1796442088';
+import { simGame, OFFENSES, DEFENSES, DEFAULT_PLAN } from './sim.js?v=1796442088';
 
 // Orient regular-season games so every team gets home games equal to half its schedule
 // (6 of 12). Every team plays an even number of games, so an Euler circuit through the
@@ -135,7 +135,10 @@ export class League {
     this.newsLabel = this.phase === 'regular' ? `Week ${this.week}` : this.phase === 'ccg' ? 'Championship week' : (['', 'Playoff first round', 'Quarterfinals', 'Semifinals', 'National Championship'][this.round] || 'Playoffs');
     const games = this.weekGames().filter(g => !g.box);
     for (const g of games) this.playGame(g, r);
-    if (this.phase === 'regular') this.recruitingWeek(r);
+    // Recruiting runs through the postseason; every prospect has signed by the title game.
+    const finalWeek = this.phase === 'playoff' && this.round === 4;
+    this.recruitingWeek(r);
+    if (finalWeek) this.signingDay(r, true);
     this.rankings = this.computeRankings();
     const played = games;
     this.advanceWeek();
@@ -340,7 +343,8 @@ export class League {
     const spots = this.openSpots(this.user.teamId);
     for (const c of this.recruits) {
       if (c.commit != null) continue;
-      const p = 0.02 + this.week * 0.012;
+      const wk = this.phase === 'regular' ? this.week : this.phase === 'ccg' ? REG_WEEKS + 1 : REG_WEEKS + 1 + this.round;
+      const p = 0.02 + wk * 0.014;
       if (r() > p) continue;
       const share = this.interest(c);
       if (share > 0.55 && this.board.includes(c.id) && this.userCommits().length < spots) {
@@ -356,13 +360,19 @@ export class League {
   }
 
   // National signing day: everyone remaining signs. Then classes are added to rosters in the offseason.
-  signingDay(r) {
+  signingDay(r, announce = false) {
     const spots = this.openSpots(this.user.teamId);
     for (const c of this.recruits) {
       if (c.commit != null) continue;
-      if (this.board.includes(c.id) && this.interest(c) > 0.5 && this.userCommits().length < spots) c.commit = this.user.teamId;
-      else { this.ensureSuitorHasRoom(c, r); c.commit = c.aiTeam; }
+      if (this.board.includes(c.id) && this.interest(c) > 0.5 && this.userCommits().length < spots) {
+        c.commit = this.user.teamId;
+        if (announce) this.news.push(`✍️ ${'★'.repeat(c.stars)} ${c.pos} ${c.n} signed with ${TEAMS[this.user.teamId].name}!`);
+      } else {
+        this.ensureSuitorHasRoom(c, r); c.commit = c.aiTeam;
+        if (announce && this.board.includes(c.id)) this.news.push(`${c.n} (${c.pos}, ${'★'.repeat(c.stars)}) signed with ${this.commitName(c)}.`);
+      }
     }
+    if (announce) this.news.push('📝 National Signing Day: every remaining recruit has signed.');
   }
 
   // ---------------- End of season & offseason ----------------
@@ -417,6 +427,7 @@ export class League {
       if (t.id === u.id) report.departures = leaving.map(p => ({ n: p.n, pos: p.pos, ovr: p.ovr, yr: p.yr, draft: p.yr === 3 }));
       t.roster = t.roster.filter(p => !leaving.includes(p));
       // Progression for returning players.
+      if (t.id === u.id) report.training = t.roster.map(p => ({ id: p.id, n: p.n, pos: p.pos, yr: p.yr, from: p.ovr, pot: p.pot }));
       for (const p of t.roster) {
         // Players close a big chunk of the gap to their potential each year and never pass it.
         const gap = Math.max(0, p.pot - p.ovr);
@@ -425,6 +436,7 @@ export class League {
         p.yr++;
       }
     }
+    if (report.training) for (const x of report.training) { const p = u.roster.find(q => q.id === x.id); x.to = p ? p.ovr : x.from; }
     // Signed classes join as freshmen.
     for (const c of this.recruits) {
       if (c.commit == null || c.commit < 0) continue;
