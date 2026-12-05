@@ -78,7 +78,7 @@ tr.me td { background: color-mix(in srgb, var(--team) 18%, transparent); }
 .pos h4 { margin: 0 0 4px; font-size: 13px; color: var(--dim); }
 .pl { display: flex; align-items: center; gap: 8px; padding: 6px 8px; background: var(--panel2); border-radius: 9px; margin-bottom: 4px; font-size: 13px; }
 .pl.starter { border-left: 3px solid var(--team); }
-.pl .ovr { font-weight: 800; width: 26px; text-align: center; }
+.pl .ovr { font-weight: 800; width: 30px; flex: none; text-align: left; }
 .pl .nm { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pl .yr { color: var(--dim); font-size: 11px; width: 24px; }
 .pl .mv { padding: 2px 8px; font-size: 14px; color: var(--dim); }

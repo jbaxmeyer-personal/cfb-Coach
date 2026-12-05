@@ -1,7 +1,7 @@
 // UI for CFB Coach.
-import { TEAMS, CONFERENCES, POS_ORDER, POSITIONS } from './teams.js?v=1796442088';
-import { League, OFFENSES, DEFENSES, DEFAULT_PLAN, REG_WEEKS, BOARD_MAX, statLine } from './league.js?v=1796442088';
-import { units, starters, grade, gradeCls, starterCount } from './players.js?v=1796442088';
+import { TEAMS, CONFERENCES, POS_ORDER, POSITIONS } from './teams.js?v=1796442189';
+import { League, OFFENSES, DEFENSES, DEFAULT_PLAN, REG_WEEKS, BOARD_MAX, statLine } from './league.js?v=1796442189';
+import { units, starters, grade, gradeCls, starterCount } from './players.js?v=1796442189';
 
 const $ = (s) => document.querySelector(s);
 const view = $('#view');

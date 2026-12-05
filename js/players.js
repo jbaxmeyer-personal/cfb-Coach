@@ -1,5 +1,5 @@
 // Player generation, depth charts and unit ratings.
-import { FIRST_NAMES, LAST_NAMES, POSITIONS, POS_ORDER } from './teams.js?v=1796442088';
+import { FIRST_NAMES, LAST_NAMES, POSITIONS, POS_ORDER } from './teams.js?v=1796442189';
 
 export function rng(seed) {
   let a = seed >>> 0;
