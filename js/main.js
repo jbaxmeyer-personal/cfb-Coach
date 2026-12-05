@@ -1,7 +1,7 @@
 // UI for CFB Coach.
-import { TEAMS, CONFERENCES, POS_ORDER, POSITIONS } from './teams.js?v=1796435531';
-import { League, OFFENSES, DEFENSES, DEFAULT_PLAN, REG_WEEKS, BOARD_MAX, statLine } from './league.js?v=1796435531';
-import { units, starters, grade, gradeCls } from './players.js?v=1796435531';
+import { TEAMS, CONFERENCES, POS_ORDER, POSITIONS } from './teams.js?v=1796438156';
+import { League, OFFENSES, DEFENSES, DEFAULT_PLAN, REG_WEEKS, BOARD_MAX, statLine } from './league.js?v=1796438156';
+import { units, starters, grade, gradeCls } from './players.js?v=1796438156';
 
 const $ = (s) => document.querySelector(s);
 const view = $('#view');
@@ -177,7 +177,7 @@ function recruit() {
   for (const c of commits) leaving[c.pos] = (leaving[c.pos] || 0) - 1;
   const needs = POS_ORDER.map(p => `<span class="${(leaving[p] || 0) >= 2 ? 'hi' : ''}">${p} ${Math.max(0, leaving[p] || 0)}</span>`).join('');
   const head = `<div class="card"><h3>Class of ${L.year + 1} <span class="r">${commits.length}/${spots} commits</span></h3>
-    <p class="muted" style="margin-top:0">You get <b>${L.weeklyPoints()} points every week</b>. Use − / + on each board recruit to choose how many he gets; points you don't assign are wasted. Points build up week over week and raise your chance. Elite recruits need more points to move. If your chance is above 55% when he decides, he commits to you. Commitments happen during the season; everyone left signs after the title game.</p>
+    <p class="muted" style="margin-top:0">You get <b>${L.weeklyPoints()} points every week</b>. They're split evenly across your board until you change one; after that, each recruit gets exactly what you set with − / + (hold to move faster). Points you don't assign are wasted. Points build up week over week and raise your chance. Elite recruits need more points to move. If your chance is above 55% when he decides, he commits to you. Commitments happen during the season; everyone left signs after the title game.</p>
     <div class="needs">${needs}</div><p class="muted" style="margin-bottom:0">Players leaving per position, incl. likely draft entrants, minus your commits (red = big need).</p></div>`;
   const seg = `<div class="seg">${[['board', `Board (${L.board.length}/${BOARD_MAX})`], ['find', 'Find recruits'], ['class', 'My class']].map(([k, v]) => `<button data-sub="${k}" class="${sub.recruit === k ? 'on' : ''}">${v}</button>`).join('')}</div>`;
   let body = '';
@@ -210,7 +210,7 @@ function rcard(c, onBoard) {
   const committed = c.commit === L.user.teamId, lost = c.commit != null && !committed;
   const leader = c.commit != null ? `Committed: ${c.commit === -1 ? 'non-P4' : T(c.commit).short}` : `Leader: ${share >= 0.5 && L.board.includes(c.id) ? T(L.user.teamId).short : (c.aiTeam >= 0 ? T(c.aiTeam).short : '—')}`;
   const right = onBoard && c.commit == null
-    ? `<div class="effwrap"><div class="eff"><button data-alloc="${c.id}:-5">−</button><span class="pts">${c.alloc || 0}</span><button data-alloc="${c.id}:5">+</button><button data-rm="${c.id}" title="Remove from board">✕</button></div><small class="muted">pts/wk · +${Math.max(0, Math.round((L.interest(c, c.alloc || 0) - share) * 100))}% next wk</small></div>`
+    ? `<div class="effwrap"><div class="eff"><button data-alloc="${c.id}:-1">−</button><span class="pts">${c.alloc || 0}</span><button data-alloc="${c.id}:1">+</button><button data-rm="${c.id}" title="Remove from board">✕</button></div><small class="muted">pts/wk · +${Math.max(0, Math.round((L.interest(c, c.alloc || 0) - share) * 100))}% next wk</small></div>`
     : !onBoard && c.commit == null && !L.board.includes(c.id) && L.phase === 'regular' ? `<button class="btn small" data-add="${c.id}">+ Board</button>` : '';
   const pct = Math.round(share * 100);
   const intCls = share >= 0.45 ? 'int-hi' : share >= 0.3 ? 'int-med' : 'int-lo';
@@ -339,6 +339,28 @@ function startScreen() {
 }
 
 // ---------------- Events ----------------
+// Recruiting points: tap −/+ for 1 point, press and hold to keep going.
+function stepAlloc(id, d, warn) {
+  const c = L.recruits.find(r => r.id === id);
+  if (!c) return false;
+  if (d > 0 && L.pointsLeft() <= 0) { if (warn) toast('No points left this week'); return false; }
+  if (d < 0 && !(c.alloc > 0)) return false;
+  L.setAlloc(id, (c.alloc || 0) + d); save(); render(); return true;
+}
+const hold = { t: null, i: null, fired: false };
+const stopHold = () => { clearTimeout(hold.t); clearInterval(hold.i); hold.t = hold.i = null; };
+document.addEventListener('pointerdown', (e) => {
+  const b = e.target.closest('[data-alloc]');
+  if (!b) return;
+  const [id, d] = b.dataset.alloc.split(':').map(Number);
+  hold.fired = false;
+  hold.t = setTimeout(() => {
+    hold.fired = true;
+    let n = 0;
+    hold.i = setInterval(() => { n++; if (!stepAlloc(id, d * (n > 15 ? 2 : 1), false)) stopHold(); }, 80);
+  }, 400);
+});
+['pointerup', 'pointercancel'].forEach(ev => document.addEventListener(ev, stopHold));
 document.addEventListener('click', (e) => {
   const el = (sel) => e.target.closest(sel);
   let x;
@@ -362,10 +384,9 @@ document.addEventListener('click', (e) => {
   if ((x = el('[data-add]'))) { if (!L.addToBoard(+x.dataset.add)) toast(`Board is full (${BOARD_MAX})`); else toast('Added to your board'); save(); render(); return; }
   if ((x = el('[data-rm]'))) { L.removeFromBoard(+x.dataset.rm); save(); render(); return; }
   if ((x = el('[data-alloc]'))) {
+    if (hold.fired) { hold.fired = false; return; }   // a press-and-hold already applied its steps
     const [id, d] = x.dataset.alloc.split(':').map(Number);
-    const c = L.recruits.find(r => r.id === id);
-    if (+d > 0 && L.pointsLeft() <= 0) { toast('No points left this week'); return; }
-    L.setAlloc(id, (c.alloc || 0) + d); save(); render(); return;
+    stepAlloc(id, d, true); return;
   }
   if ((x = el('[data-job]'))) { const id = +x.dataset.job; L.finishOffseason(id); save(); closeModal(); if (id >= 0) toast(`Welcome to ${T(id).name}!`); tab = 'home'; render(); return; }
   if ((x = el('[data-act]'))) {

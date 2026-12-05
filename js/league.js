@@ -1,7 +1,7 @@
 // League state: teams, schedule, standings, rankings, playoff, recruiting and the offseason.
-import { TEAMS, POSITIONS, POS_ORDER, ROSTER_MAX, CONFERENCES } from './teams.js?v=1796435531';
-import { rng, makeRoster, autoDepth, repairDepth, units, clamp, gauss, makeName, pick, recruitPot } from './players.js?v=1796435531';
-import { simGame, OFFENSES, DEFENSES, DEFAULT_PLAN } from './sim.js?v=1796435531';
+import { TEAMS, POSITIONS, POS_ORDER, ROSTER_MAX, CONFERENCES } from './teams.js?v=1796438156';
+import { rng, makeRoster, autoDepth, repairDepth, units, clamp, gauss, makeName, pick, recruitPot } from './players.js?v=1796438156';
+import { simGame, OFFENSES, DEFENSES, DEFAULT_PLAN } from './sim.js?v=1796438156';
 
 // Orient regular-season games so every team gets home games equal to half its schedule
 // (6 of 12). Every team plays an even number of games, so an Euler circuit through the
@@ -254,16 +254,35 @@ export class League {
   userCommits() { return this.recruits.filter(c => c.commit === this.user.teamId); }
 
   // Committed prospects (to you or anyone else) drop off the board so the slot frees up.
-  pruneBoard() { this.board = this.board.filter(id => { const c = this.recruits.find(x => x.id === id); return c && c.commit == null; }); }
+  pruneBoard() {
+    const before = this.board.length;
+    this.board = this.board.filter(id => { const c = this.recruits.find(x => x.id === id); return c && c.commit == null; });
+    if (this.board.length !== before) this.boardChanged();
+  }
+  // Until the user edits points by hand, the weekly budget is spread evenly across the board.
+  boardChanged() {
+    if (!this.board.length) this.manualAlloc = false;
+    if (!this.manualAlloc) this.spreadAlloc();
+  }
+  spreadAlloc() {
+    const act = this.activeBoard(), W = this.weeklyPoints();
+    if (!act.length) return;
+    const base = Math.floor(W / act.length), extra = W - base * act.length;
+    act.forEach((c, i) => { c.alloc = base + (i < extra ? 1 : 0); });
+  }
   addToBoard(id) {
     this.pruneBoard();
     if (this.board.includes(id) || this.board.length >= BOARD_MAX) return false;
     this.board.push(id);
     const c = this.recruits.find(x => x.id === id);
-    if (c) { c.alloc = 0; c.alloc = Math.min(10, Math.max(0, this.pointsLeft())); }
+    if (c) {
+      c.alloc = 0;
+      if (this.manualAlloc) c.alloc = Math.min(Math.floor(this.weeklyPoints() / this.activeBoard().length), Math.max(0, this.pointsLeft()));
+      else this.spreadAlloc();
+    }
     return true;
   }
-  removeFromBoard(id) { this.board = this.board.filter(x => x !== id); }
+  removeFromBoard(id) { this.board = this.board.filter(x => x !== id); this.boardChanged(); }
   // Points: you choose exactly how many of your weekly points each board recruit gets.
   activeBoard() { return this.board.map(id => this.recruits.find(x => x.id === id)).filter(x => x && x.commit == null); }
   allocated() { return this.activeBoard().reduce((s, c) => s + (c.alloc || 0), 0); }
@@ -271,6 +290,7 @@ export class League {
   setAlloc(id, v) {
     const c = this.recruits.find(x => x.id === id);
     if (!c || c.commit != null) return;
+    this.manualAlloc = true;
     const max = (c.alloc || 0) + this.pointsLeft();
     c.alloc = clamp(Math.round(v), 0, max);
   }
