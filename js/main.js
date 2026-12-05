@@ -210,9 +210,15 @@ function rcard(c, onBoard) {
   const right = onBoard && c.commit == null
     ? `<div class="effwrap"><div class="eff">${[[1, 'Low'], [2, 'Med'], [3, 'High']].map(([e, l]) => `<button data-eff="${c.id}:${e}" class="${(c.effort || 1) === e ? 'on' : ''}">${l}</button>`).join('')}<button data-rm="${c.id}" title="Remove from board">✕</button></div><small class="muted">Effort · ${L.weeklyPtsFor(c)} pts/wk</small></div>`
     : !onBoard && c.commit == null && !L.board.includes(c.id) && L.phase === 'regular' ? `<button class="btn small" data-add="${c.id}">+ Board</button>` : '';
+  const pct = Math.round(share * 100);
+  const intCls = share >= 0.45 ? 'int-hi' : share >= 0.3 ? 'int-med' : 'int-lo';
+  const tracking = L.board.includes(c.id) && c.commit == null;
+  const second = c.commit != null ? leader
+    : `${leader} · ${tracking ? 'Your chance' : 'Interest'}: <b class="${intCls}">${pct}%</b>`;
   return `<div class="rc ${committed ? 'committed' : lost ? 'lost' : ''}"><div class="info"><b>#${c.rank} ${c.n}</b>
-    <span class="muted">${c.pos} · ${c.state} · ${starsTxt(c.stars)} · OVR ${c.ovr} · Pot ${grade(c.pot)} · ${leader}</span>
-    ${L.board.includes(c.id) && c.commit == null ? `<div class="bar"><i style="width:${Math.round(share * 100)}%"></i></div><small class="muted">Your chance: ${Math.round(share * 100)}%</small>` : c.commit == null ? `<small class="muted">Interest in you: <b class="${share >= 0.45 ? 'int-hi' : share >= 0.3 ? 'int-med' : 'int-lo'}">${Math.round(share * 100)}%</b></small>` : ''}</div>${right}</div>`;
+    <span class="line muted">${c.pos} · ${c.state} · ${starsTxt(c.stars)} · OVR ${c.ovr} · Pot ${grade(c.pot)}</span>
+    <span class="line muted">${second}</span>
+    ${tracking ? `<div class="bar"><i style="width:${pct}%"></i></div>` : ''}</div>${right}</div>`;
 }
 
 // ---------------- League ----------------
